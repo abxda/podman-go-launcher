@@ -1,0 +1,18 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "podman-launcher",
+  "outputfilename": "podman-launcher",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "",
+  "wailsjsdir": "./frontend",
+  "version": "1",
+  "info": {
+    "companyName": "Taller IACoding",
+    "productName": "Administrador de Podman",
+    "productVersion": "0.1.0",
+    "copyright": "© 2026 Taller IACoding",
+    "comments": "Launcher gráfico para administrar Podman + WSL desde Windows"
+  }
+}

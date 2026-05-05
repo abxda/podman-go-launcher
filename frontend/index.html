@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Podman-Go</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="app-brand">
+        <div class="app-brand__mark" aria-hidden="true"></div>
+        <div>
+          <div class="app-brand__title" id="app-title">Podman-Go</div>
+          <div class="app-brand__sub" id="app-subtitle">Taller INEGI · Contenedores con Podman</div>
+        </div>
+      </div>
+      <div class="c-polling is-active" role="status" aria-live="off" id="polling">
+        <span class="c-polling__dot" aria-hidden="true"></span>
+        <span class="c-polling__label" id="polling-label">Sincronizando</span>
+      </div>
+    </header>
+
+    <div class="c-tabs" role="tablist" aria-label="Secciones del launcher">
+      <button class="c-tabs__tab is-active"
+              role="tab" aria-selected="true" aria-controls="panel-estado"
+              id="tab-estado" data-tab="estado" tabindex="0"></button>
+      <button class="c-tabs__tab"
+              role="tab" aria-selected="false" aria-controls="panel-proyecto"
+              id="tab-proyecto" data-tab="proyecto" tabindex="-1"></button>
+      <button class="c-tabs__tab"
+              role="tab" aria-selected="false" aria-controls="panel-diagnostico"
+              id="tab-diagnostico" data-tab="diagnostico" tabindex="-1"></button>
+    </div>
+
+    <main class="app-main">
+      <!-- ============================ TAB: Estado ============================ -->
+      <section role="tabpanel"
+               id="panel-estado" aria-labelledby="tab-estado"
+               class="c-tab-panel is-active" data-panel="estado" tabindex="0">
+
+        <header class="c-section-header">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:16px">
+            <div>
+              <h1 id="estado-title">Estado del entorno</h1>
+              <p id="estado-subtitle">Se actualiza automáticamente cada 5 segundos.</p>
+            </div>
+            <button class="c-btn c-btn--secondary" id="btn-refresh" aria-label="Refrescar ahora">
+              <span class="c-btn__icon" data-icon="refresh-cw"></span>
+              <span data-str="estado.refresh"></span>
+            </button>
+          </div>
+        </header>
+
+        <div class="c-card-grid" role="region" aria-live="polite" aria-atomic="false">
+          <article class="c-card" id="card-host" aria-labelledby="card-host-title">
+            <header class="c-card__header">
+              <span class="c-card__icon" data-icon="cpu"></span>
+              <h2 class="c-card__title" id="card-host-title" data-str="card.host.title">Equipo</h2>
+            </header>
+            <div class="c-card__body">
+              <dl class="c-kv">
+                <dt data-str="card.host.ram">Memoria RAM</dt>      <dd id="host-total">—</dd>
+                <dt data-str="card.host.available">Disponible</dt>  <dd id="host-avail">—</dd>
+                <dt data-str="card.host.platform">Sistema operativo</dt><dd id="host-os">—</dd>
+              </dl>
+            </div>
+          </article>
+
+          <article class="c-card" id="card-podman" aria-labelledby="card-podman-title">
+            <header class="c-card__header">
+              <span class="c-card__icon" data-icon="package"></span>
+              <h2 class="c-card__title" id="card-podman-title" data-str="card.podman.title">Podman</h2>
+            </header>
+            <div class="c-card__body">
+              <dl class="c-kv">
+                <dt data-str="card.podman.state">Estado</dt><dd id="podman-status">—</dd>
+                <dt data-str="card.podman.version">Versión</dt><dd id="podman-version">—</dd>
+              </dl>
+            </div>
+          </article>
+
+          <article class="c-card" id="card-wsl" aria-labelledby="card-wsl-title">
+            <header class="c-card__header">
+              <span class="c-card__icon" data-icon="terminal"></span>
+              <h2 class="c-card__title" id="card-wsl-title" data-str="card.wsl.title">WSL</h2>
+            </header>
+            <div class="c-card__body">
+              <dl class="c-kv">
+                <dt data-str="card.wsl.state">Estado</dt><dd id="wsl-status">—</dd>
+                <dt data-str="card.wsl.version">Versión</dt><dd id="wsl-version">—</dd>
+                <dt data-str="card.wsl.distroDefault">Distribución predeterminada</dt><dd id="wsl-default">—</dd>
+              </dl>
+            </div>
+          </article>
+        </div>
+
+        <div class="c-card-stack">
+          <article class="c-card c-card--full" id="card-distros" aria-labelledby="card-distros-title">
+            <header class="c-card__header">
+              <span class="c-card__icon" data-icon="layers"></span>
+              <h2 class="c-card__title" id="card-distros-title" data-str="card.distros.title">Distribuciones WSL</h2>
+            </header>
+            <div class="c-card__body" id="distros-list">
+              <p class="c-empty__body">Cargando…</p>
+            </div>
+          </article>
+
+          <article class="c-card c-card--full" id="card-machines" aria-labelledby="card-machines-title">
+            <header class="c-card__header">
+              <span class="c-card__icon" data-icon="box"></span>
+              <h2 class="c-card__title" id="card-machines-title" data-str="card.machines.title">Máquinas Podman</h2>
+            </header>
+            <div class="c-card__body" id="machines-list">
+              <p class="c-empty__body">Cargando…</p>
+            </div>
+          </article>
+
+          <article class="c-card c-card--full" id="card-containers" aria-labelledby="card-containers-title">
+            <header class="c-card__header">
+              <span class="c-card__icon" data-icon="container"></span>
+              <h2 class="c-card__title" id="card-containers-title" data-str="card.containers.title">Containers en ejecución</h2>
+            </header>
+            <div class="c-card__body" id="containers-list">
+              <p class="c-empty__body">Cargando…</p>
+            </div>
+          </article>
+
+          <article class="c-card c-card--warn c-card--full hidden" id="card-errors" aria-labelledby="card-errors-title">
+            <header class="c-card__header">
+              <span class="c-card__icon" data-icon="alert-triangle"></span>
+              <h2 class="c-card__title" id="card-errors-title" data-str="card.errors.title">Eventos recientes</h2>
+            </header>
+            <div class="c-card__body" id="errors-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============================ TAB: Crear proyecto ============================ -->
+      <section role="tabpanel"
+               id="panel-proyecto" aria-labelledby="tab-proyecto"
+               class="c-tab-panel" data-panel="proyecto" tabindex="0" hidden>
+
+        <header class="c-section-header">
+          <h1 data-str="crear.title">Crear proyecto del taller</h1>
+          <p data-str="crear.subtitle">Genera una carpeta con la plantilla seleccionada y ábrela en VS Code.</p>
+        </header>
+
+        <article class="c-card c-card--full">
+          <div class="c-card__body">
+            <ol class="c-stepper" aria-label="Progreso del wizard">
+              <li class="c-stepper__step is-current" data-step-marker="1" aria-current="step"><span>1</span><span data-str="wizard.step1.title">1. Plantilla</span></li>
+              <li class="c-stepper__step" data-step-marker="2" aria-current="false"><span>2</span><span data-str="wizard.step2.title">2. Ubicación</span></li>
+              <li class="c-stepper__step" data-step-marker="3" aria-current="false"><span>3</span><span data-str="wizard.step3.title">3. Resumen</span></li>
+            </ol>
+
+            <div class="c-wizard__step is-active" data-step-panel="1">
+              <div class="c-radio-cards" role="radiogroup" id="template-options" aria-label="Plantillas disponibles"></div>
+              <div class="c-wizard__actions">
+                <span></span>
+                <button class="c-btn c-btn--primary" id="wizard-next-1" disabled>
+                  <span data-str="wizard.next">Continuar</span>
+                  <span class="c-btn__icon" data-icon="chevron-right"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="c-wizard__step" data-step-panel="2">
+              <div class="c-field">
+                <label for="wizard-folder" class="c-field__label" data-str="form.folder.label">Carpeta destino</label>
+                <div class="c-input-group">
+                  <input id="wizard-folder" class="c-input" type="text" readonly />
+                  <button type="button" class="c-btn c-btn--secondary" id="wizard-folder-pick">
+                    <span class="c-btn__icon" data-icon="folder-open"></span>
+                    <span data-str="form.folder.browse">Examinar…</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="c-field">
+                <label for="wizard-name" class="c-field__label" data-str="form.name.label">Nombre del proyecto</label>
+                <input id="wizard-name" class="c-input" type="text"
+                       aria-describedby="wizard-name-hint" />
+                <p id="wizard-name-hint" class="c-field__hint" data-str="form.name.hint">Solo letras, números, guión y guión bajo.</p>
+              </div>
+
+              <div class="c-wizard__actions">
+                <button class="c-btn c-btn--tertiary" id="wizard-back-2">
+                  <span data-str="wizard.back">Atrás</span>
+                </button>
+                <button class="c-btn c-btn--primary" id="wizard-next-2" disabled>
+                  <span data-str="wizard.next">Continuar</span>
+                  <span class="c-btn__icon" data-icon="chevron-right"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="c-wizard__step" data-step-panel="3">
+              <dl class="c-wizard__summary" id="wizard-summary"></dl>
+              <p class="c-field__hint" data-str="summary.next">
+                Al continuar se descomprimirá la plantilla y se abrirá VS Code en la nueva carpeta.
+              </p>
+              <div class="c-wizard__actions">
+                <button class="c-btn c-btn--tertiary" id="wizard-back-3">
+                  <span data-str="wizard.back">Atrás</span>
+                </button>
+                <button class="c-btn c-btn--primary" id="wizard-confirm">
+                  <span class="c-btn__icon" data-icon="external-link"></span>
+                  <span data-str="wizard.finish">Crear y abrir en VS Code</span>
+                </button>
+              </div>
+              <div id="wizard-result" class="c-wizard__result hidden"></div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ============================ TAB: Diagnóstico ============================ -->
+      <section role="tabpanel"
+               id="panel-diagnostico" aria-labelledby="tab-diagnostico"
+               class="c-tab-panel" data-panel="diagnostico" tabindex="0" hidden>
+
+        <header class="c-section-header">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:16px">
+            <div>
+              <h1 data-str="diag.title">Diagnóstico del entorno</h1>
+              <p data-str="diag.subtitle">Verificación automática de los componentes necesarios para el taller.</p>
+            </div>
+            <button class="c-btn c-btn--primary" id="btn-run-diagnostics">
+              <span class="c-btn__icon" data-icon="stethoscope"></span>
+              <span data-str="diag.run">Ejecutar de nuevo</span>
+            </button>
+          </div>
+        </header>
+
+        <article class="c-card c-card--full">
+          <div class="c-card__body" id="diagnostics-results">
+            <p class="c-empty__body">Pulsa <strong data-str="diag.run">Ejecutar de nuevo</strong> para iniciar la verificación.</p>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- ============================ Dialogs ============================ -->
+    <dialog class="c-modal" id="m-confirm" aria-labelledby="m-confirm-title" aria-describedby="m-confirm-body">
+      <header class="c-modal__header">
+        <span class="c-modal__icon c-modal__icon--danger" id="m-confirm-icon"></span>
+        <h2 class="c-modal__title" id="m-confirm-title">¿Confirmar acción?</h2>
+        <button class="c-btn c-btn--icon c-btn--tertiary c-btn--sm" data-close aria-label="Cerrar">
+          <span data-icon="x"></span>
+        </button>
+      </header>
+      <div class="c-modal__body">
+        <p id="m-confirm-body">Esta acción no se puede deshacer.</p>
+        <ul class="c-modal__list hidden" id="m-confirm-consequences"></ul>
+        <p class="c-modal__warning-final hidden" id="m-confirm-final">Esta acción no se puede deshacer.</p>
+      </div>
+      <footer class="c-modal__footer">
+        <button class="c-btn c-btn--secondary" id="m-confirm-cancel" data-close data-str="modal.delete.cancel">Cancelar</button>
+        <button class="c-btn c-btn--danger" id="m-confirm-ok">
+          <span class="c-btn__icon" data-icon="loader-2" id="m-confirm-ok-spin" style="display:none"></span>
+          <span id="m-confirm-ok-label">Eliminar</span>
+        </button>
+      </footer>
+    </dialog>
+
+    <dialog class="c-modal c-modal--lg" id="m-recreate" aria-labelledby="m-recreate-title">
+      <header class="c-modal__header">
+        <h2 class="c-modal__title" id="m-recreate-title">Recreando máquina</h2>
+        <button class="c-btn c-btn--icon c-btn--tertiary c-btn--sm" data-close aria-label="Cerrar">
+          <span data-icon="x"></span>
+        </button>
+      </header>
+      <div class="c-modal__body">
+        <p id="m-recreate-target" class="c-field__hint">Máquina: —</p>
+        <div class="c-field">
+          <label class="c-field__label" for="recreate-memory">Memoria</label>
+          <div class="c-input-group">
+            <select id="recreate-memory" class="c-input">
+              <option value="2048">2 GB</option>
+              <option value="4096" selected>4 GB</option>
+              <option value="6144">6 GB</option>
+              <option value="8192">8 GB</option>
+            </select>
+            <select id="recreate-cpus" class="c-input">
+              <option value="2">2 CPUs</option>
+              <option value="4" selected>4 CPUs</option>
+              <option value="6">6 CPUs</option>
+            </select>
+          </div>
+        </div>
+        <div class="c-modal__alert c-modal__alert--warning">
+          <span data-icon="alert-triangle"></span>
+          <span>
+            <strong>Esto borrará los containers e imágenes existentes</strong> en esta máquina.
+            Las máquinas Podman son aisladas: lo que vive aquí se pierde y se descarga o
+            reconstruye al volver a usar el devcontainer.
+          </span>
+        </div>
+
+        <ol class="c-steps-live hidden" id="m-recreate-steps"></ol>
+        <pre class="c-log hidden" id="m-recreate-log" role="log" aria-live="polite"></pre>
+      </div>
+      <footer class="c-modal__footer">
+        <button class="c-btn c-btn--secondary" data-close data-str="modal.recreate.close">Cerrar</button>
+        <button class="c-btn c-btn--primary" id="m-recreate-go">Recrear</button>
+      </footer>
+    </dialog>
+
+    <dialog class="c-modal c-modal--lg" id="m-logs" aria-labelledby="m-logs-title">
+      <header class="c-modal__header">
+        <h2 class="c-modal__title" id="m-logs-title">Logs</h2>
+        <span class="c-badge c-badge--success" id="m-logs-status">
+          <span class="c-badge__dot" aria-hidden="true"></span>
+          <span data-str="modal.logs.streaming">Transmitiendo en vivo</span>
+        </span>
+        <button class="c-btn c-btn--icon c-btn--tertiary c-btn--sm" data-close aria-label="Cerrar">
+          <span data-icon="x"></span>
+        </button>
+      </header>
+      <div class="c-modal__body">
+        <pre class="c-log" id="m-logs-output" role="log" aria-live="polite"></pre>
+      </div>
+      <footer class="c-modal__footer">
+        <button class="c-btn c-btn--secondary" data-close data-str="modal.logs.close">Cerrar</button>
+      </footer>
+    </dialog>
+
+    <dialog class="c-modal c-modal--lg" id="m-error" aria-labelledby="m-error-title">
+      <header class="c-modal__header">
+        <h2 class="c-modal__title" id="m-error-title" data-str="modal.error.title">El comando no se completó</h2>
+        <button class="c-btn c-btn--icon c-btn--tertiary c-btn--sm" data-close aria-label="Cerrar">
+          <span data-icon="x"></span>
+        </button>
+      </header>
+      <div class="c-modal__body">
+        <p id="m-error-msg"></p>
+        <pre class="c-log" id="m-error-detail"></pre>
+      </div>
+      <footer class="c-modal__footer">
+        <button class="c-btn c-btn--secondary" id="m-error-copy">
+          <span class="c-btn__icon" data-icon="copy"></span>
+          <span data-str="modal.error.copy">Copiar diagnóstico</span>
+        </button>
+        <button class="c-btn c-btn--primary" data-close data-str="modal.error.close">Cerrar</button>
+      </footer>
+    </dialog>
+
+    <div class="c-toast-root" id="toast-root" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

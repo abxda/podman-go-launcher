@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<title>Podman-Go · Launcher</title>
+<meta name="viewport" content="width=1280">
+<style>
+/* ==========================================================================
+   TOKENS — paleta verde institucional INEGI + escala completa
+   ========================================================================== */
+:root {
+  /* Brand scale (verdes INEGI) */
+  --brand-50:  #F4F7EC;
+  --brand-100: #E5ECCF;
+  --brand-200: #CCDA9F;
+  --brand-300: #A9BF6A;
+  --brand-400: #85A044;
+  --brand-500: #5C7F2E;
+  --brand-600: #4A6A23;
+  --brand-700: #3B541C;
+  --brand-800: #2C3F15;
+  --brand-900: #1F2D0F;
+
+  /* Semantic — light */
+  --bg:           #F7F8F5;
+  --surface:      #FFFFFF;
+  --surface-2:    #F1F3EC;
+  --surface-hover:#FAFBF6;
+  --border:       #E3E6DD;
+  --border-strong:#C9CEBE;
+
+  --text-primary:   #1A1F12;
+  --text-secondary: #4A5240;
+  --text-muted:     #7A8270;
+  --text-on-brand:  #FFFFFF;
+
+  --primary:        var(--brand-500);
+  --primary-hover:  var(--brand-600);
+  --primary-active: var(--brand-700);
+  --primary-bg:     var(--brand-50);
+  --primary-border: var(--brand-200);
+
+  --success: #2F7A3D; --success-bg: #E8F4EA; --success-border: #BFDFC4;
+  --warning: #B26A00; --warning-bg: #FBF1DC; --warning-border: #ECD9A6;
+  --danger:  #B42318; --danger-bg:  #FDECEA; --danger-border:  #F4C7C2;
+  --info:    #0B6E99; --info-bg:    #E5F2F8; --info-border:    #B6D9E6;
+
+  --shadow-sm: 0 1px 2px rgb(20 28 12 / 0.04);
+  --shadow-md: 0 2px 6px rgb(20 28 12 / 0.06), 0 1px 2px rgb(20 28 12 / 0.04);
+  --shadow-lg: 0 12px 32px rgb(20 28 12 / 0.12), 0 2px 8px rgb(20 28 12 / 0.06);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--primary) 35%, transparent);
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, "Inter", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "Cascadia Mono", "SF Mono", "Consolas", "Liberation Mono", monospace;
+
+  --text-xs: 12px; --text-sm: 13px; --text-base: 14px; --text-md: 16px;
+  --text-lg: 20px; --text-xl: 24px; --text-2xl: 32px;
+
+  /* Spacing */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-7: 32px; --space-8: 48px;
+
+  /* Radii */
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 10px; --radius-xl: 14px;
+  --radius-pill: 999px;
+
+  /* Layout */
+  --header-h: 56px; --tabbar-h: 44px; --footer-h: 28px;
+
+  /* Motion */
+  --duration-fast: 120ms; --duration-base: 180ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#14160F; --surface:#1C1F17; --surface-2:#242820; --surface-hover:#21251D;
+    --border:#2F3429; --border-strong:#454C3A;
+    --text-primary:#F1F3EC; --text-secondary:#C8CDBE; --text-muted:#8C927F;
+    --text-on-brand:#14160F;
+    --primary: var(--brand-400); --primary-hover: var(--brand-300); --primary-active: var(--brand-200);
+    --primary-bg: color-mix(in srgb, var(--brand-500) 18%, transparent);
+    --primary-border: color-mix(in srgb, var(--brand-400) 40%, transparent);
+    --success:#6FBE7A; --success-bg:#1B2D1F; --success-border:#2F4A36;
+    --warning:#E6A552; --warning-bg:#2E2616; --warning-border:#4D3F22;
+    --danger: #F08278; --danger-bg: #2D1916; --danger-border: #4D2823;
+    --info:   #6CB3D1; --info-bg:   #15262F; --info-border:   #234051;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-md: 0 2px 6px rgb(0 0 0 / 0.35), 0 1px 2px rgb(0 0 0 / 0.25);
+    --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ==========================================================================
+   BASE
+   ========================================================================== */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text-primary);
+  font: 400 var(--text-base)/1.5 var(--font-sans);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+button { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-sm); }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
+/* ==========================================================================
+   APP CHROME
+   ========================================================================== */
+.app {
+  display: flex; flex-direction: column;
+  min-height: 100vh; max-width: 1240px; margin: 0 auto;
+  background: var(--bg);
+}
+.app__header {
+  display: flex; align-items: center; gap: var(--space-4);
+  height: var(--header-h);
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.app__brand { display:flex; align-items:center; gap: var(--space-3); flex:1; min-width:0; }
+.app__logo {
+  width: 32px; height: 32px;
+  background: var(--primary);
+  border-radius: 8px;
+  display: grid; place-items: center;
+  color: var(--text-on-brand);
+  flex-shrink: 0;
+  box-shadow: inset 0 -2px 0 0 color-mix(in srgb, black 12%, transparent);
+}
+.app__title { font: 600 var(--text-md)/1.1 var(--font-sans); margin:0; letter-spacing: -0.01em; }
+.app__subtitle { font: 400 var(--text-xs)/1.2 var(--font-sans); color: var(--text-muted); margin:0; margin-top:2px; }
+.app__header-meta { display: flex; align-items: center; gap: var(--space-4); }
+
+.c-polling { display: inline-flex; align-items: center; gap: var(--space-2); font: 500 var(--text-xs)/1 var(--font-sans); color: var(--text-muted); }
+.c-polling__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+.c-polling.is-active .c-polling__dot { animation: polling-pulse 1.5s ease-in-out infinite; }
+@keyframes polling-pulse {
+  0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 50%, transparent); }
+  50%     { box-shadow: 0 0 0 6px color-mix(in srgb, var(--success) 0%, transparent); }
+}
+
+/* Tabs */
+.c-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border); padding: 0 var(--space-6); background: var(--surface); }
+.c-tabs__tab {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  height: var(--tabbar-h); padding: 0 var(--space-3);
+  background: transparent; border: 0; border-bottom: 2px solid transparent;
+  color: var(--text-secondary);
+  font: 500 var(--text-base)/1 var(--font-sans);
+  cursor: pointer; margin-bottom: -1px;
+  transition: color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease);
+}
+.c-tabs__tab:hover { color: var(--text-primary); }
+.c-tabs__tab.is-active { color: var(--primary); border-bottom-color: var(--primary); }
+
+.app__main {
+  flex: 1; padding: var(--space-6);
+  background: var(--bg);
+}
+.app__footer {
+  height: var(--footer-h);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 var(--space-6);
+  font: 400 var(--text-xs)/1 var(--font-sans);
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.app__footer a { color: var(--text-muted); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.app__footer a:hover { color: var(--primary); text-decoration: underline; }
+
+/* ==========================================================================
+   BUTTONS
+   ========================================================================== */
+.c-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: var(--space-2);
+  height: 36px; padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  font: 500 var(--text-base)/1 var(--font-sans);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) var(--ease),
+              border-color var(--duration-fast) var(--ease),
+              box-shadow var(--duration-fast) var(--ease);
+}
+.c-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.c-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+
+.c-btn--primary { background: var(--primary); color: var(--text-on-brand); }
+.c-btn--primary:hover:not([disabled]) { background: var(--primary-hover); }
+.c-btn--primary:active:not([disabled]) { background: var(--primary-active); }
+
+.c-btn--secondary { background: var(--surface); color: var(--text-primary); border-color: var(--border-strong); }
+.c-btn--secondary:hover:not([disabled]) { background: var(--surface-hover); }
+
+.c-btn--tertiary { background: transparent; color: var(--text-secondary); }
+.c-btn--tertiary:hover:not([disabled]) { background: var(--surface-2); color: var(--text-primary); }
+
+.c-btn--danger { background: var(--surface); color: var(--danger); border-color: var(--danger-border); }
+.c-btn--danger:hover:not([disabled]) { background: var(--danger-bg); }
+.c-btn--danger-solid { background: var(--danger); color: white; border-color: var(--danger); }
+.c-btn--danger-solid:hover:not([disabled]) { background: color-mix(in srgb, var(--danger) 85%, black); }
+
+.c-btn--icon { width: 36px; padding: 0; }
+.c-btn--sm   { height: 28px; padding: 0 var(--space-3); font-size: var(--text-sm); }
+.c-btn--icon.c-btn--sm { width: 28px; padding: 0; }
+
+.c-btn .spin { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ==========================================================================
+   BADGES
+   ========================================================================== */
+.c-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 22px; padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font: 500 var(--text-xs)/1 var(--font-sans);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.c-badge__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.c-badge--success { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+.c-badge--warning { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+.c-badge--danger  { background: var(--danger-bg);  color: var(--danger);  border-color: var(--danger-border); }
+.c-badge--info    { background: var(--info-bg);    color: var(--info);    border-color: var(--info-border); }
+.c-badge--neutral { background: var(--surface-2);  color: var(--text-secondary); border-color: var(--border); }
+.c-badge--brand   { background: var(--primary-bg); color: var(--brand-700); border-color: var(--primary-border); }
+@media (prefers-color-scheme: dark) { .c-badge--brand { color: var(--brand-200); } }
+
+/* ==========================================================================
+   CARDS
+   ========================================================================== */
+.c-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: var(--space-5);
+}
+
+.c-card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.c-card::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px; background: var(--border-strong);
+}
+.c-card--ok::before    { background: var(--success); }
+.c-card--warn::before  { background: var(--warning); }
+.c-card--error::before { background: var(--danger); }
+.c-card--brand::before { background: var(--primary); }
+
+.c-card__header {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  min-height: 48px;
+}
+.c-card__icon  { color: var(--text-muted); flex-shrink: 0; display: flex; }
+.c-card__title { font: 600 var(--text-base)/1.2 var(--font-sans); color: var(--text-primary); flex: 1; margin: 0; }
+.c-card__actions { display: flex; gap: var(--space-1); }
+.c-card__body  { padding: var(--space-4); flex: 1; }
+.c-card--span-2 { grid-column: span 2; }
+@media (max-width: 880px) { .c-card--span-2 { grid-column: span 1; } }
+
+/* Key-value pairs */
+.c-kv { display: grid; grid-template-columns: max-content 1fr; column-gap: var(--space-5); row-gap: var(--space-2); margin: 0; }
+.c-kv dt { font: 400 var(--text-sm)/1.4 var(--font-sans); color: var(--text-muted); }
+.c-kv dd { font: 500 var(--text-base)/1.4 var(--font-sans); color: var(--text-primary); margin: 0; font-variant-numeric: tabular-nums; }
+
+/* Metric row */
+.c-metrics { display: flex; gap: var(--space-5); flex-wrap: wrap; }
+.c-metric { display: flex; flex-direction: column; gap: 2px; min-width: 60px; }
+.c-metric__label { font: 400 var(--text-xs)/1.2 var(--font-sans); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.c-metric__value { font: 600 var(--text-md)/1.2 var(--font-sans); color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+/* RAM bar */
+.c-bar { height: 6px; background: var(--surface-2); border-radius: var(--radius-pill); overflow: hidden; margin-top: var(--space-3); }
+.c-bar__fill { height: 100%; background: var(--primary); border-radius: inherit; transition: width var(--duration-base) var(--ease); }
+.c-bar__fill.is-warn { background: var(--warning); }
+
+/* ==========================================================================
+   LIST
+   ========================================================================== */
+.c-list { list-style: none; padding: 0; margin: 0; }
+.c-list__item {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.c-list__item:last-child { border-bottom: 0; }
+.c-list__title {
+  display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap;
+  font: 500 var(--text-base)/1.3 var(--font-sans); color: var(--text-primary);
+}
+.c-list__meta { font: 400 var(--text-sm)/1.4 var(--font-sans); color: var(--text-muted); margin-top: 2px; }
+.c-list__trailing { display: flex; align-items: center; gap: var(--space-2); }
+
+.c-status-dot { width: 10px; height: 10px; border-radius: 50%; display: block; }
+.c-status-dot--ok    { background: var(--success); box-shadow: 0 0 0 3px var(--success-bg); }
+.c-status-dot--warn  { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-bg); }
+.c-status-dot--error { background: var(--danger);  box-shadow: 0 0 0 3px var(--danger-bg); }
+.c-status-dot--idle  { background: var(--text-muted); box-shadow: 0 0 0 3px var(--surface-2); }
+
+.c-star { color: var(--brand-500); flex-shrink: 0; }
+
+/* Page header */
+.page-header {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+.page-header__title { font: 600 var(--text-xl)/1.2 var(--font-sans); margin: 0; letter-spacing: -0.01em; }
+.page-header__subtitle { font: 400 var(--text-sm)/1.4 var(--font-sans); color: var(--text-secondary); margin: 4px 0 0; }
+.page-header__actions { display: flex; gap: var(--space-2); align-items: center; }
+
+/* Machine card body */
+.c-machine { display: flex; flex-direction: column; gap: var(--space-4); }
+.c-machine__header { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.c-machine__name { font: 600 var(--text-md)/1.2 var(--font-mono); color: var(--text-primary); }
+.c-machine__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-2); border-top: 1px solid var(--border); margin-top: var(--space-2); }
+
+/* Container row */
+.c-container { display: grid; grid-template-columns: 1fr; gap: 6px; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
+.c-container:last-child { border-bottom: 0; }
+.c-container__head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.c-container__name { font: 500 var(--text-base)/1.2 var(--font-sans); color: var(--text-primary); }
+.c-container__id { font: 400 var(--text-xs)/1 var(--font-mono); color: var(--text-muted); }
+.c-container__meta { display: flex; gap: var(--space-4); font: 400 var(--text-sm)/1.3 var(--font-sans); color: var(--text-muted); flex-wrap: wrap; }
+.c-container__meta strong { font-weight: 500; color: var(--text-secondary); font-family: var(--font-mono); font-size: 12px; }
+
+/* Ports chips */
+.c-ports { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.c-port-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 6px; border-radius: var(--radius-sm);
+  background: var(--surface-2); border: 1px solid var(--border);
+  font: 500 11px/1.2 var(--font-mono); color: var(--text-secondary);
+}
+
+/* Errors card */
+.c-error-row { display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-3); align-items: start; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
+.c-error-row:last-child { border-bottom: 0; }
+.c-error-row__icon { color: var(--warning); margin-top: 2px; }
+.c-error-row__text { font: 400 var(--text-sm)/1.45 var(--font-sans); color: var(--text-secondary); }
+.c-error-row__time { font: 400 var(--text-xs)/1 var(--font-sans); color: var(--text-muted); white-space: nowrap; }
+
+/* ==========================================================================
+   CREAR — wizard
+   ========================================================================== */
+.c-stepper { display: flex; gap: 0; list-style: none; padding: 0; margin: 0 0 var(--space-6); max-width: 640px; }
+.c-stepper__step {
+  display: flex; align-items: center; gap: var(--space-2);
+  font: 500 var(--text-sm)/1 var(--font-sans);
+  color: var(--text-muted);
+  flex: 1; position: relative;
+}
+.c-stepper__step::after {
+  content: ""; flex: 1; height: 1px; background: var(--border); margin-left: var(--space-3);
+}
+.c-stepper__step:last-child::after { display: none; }
+.c-stepper__step .num {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--surface-2); color: var(--text-muted);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--text-xs); flex-shrink: 0;
+}
+.c-stepper__step.is-current { color: var(--text-primary); }
+.c-stepper__step.is-current .num { background: var(--primary); color: var(--text-on-brand); }
+.c-stepper__step.is-done { color: var(--text-secondary); }
+.c-stepper__step.is-done .num { background: var(--success); color: white; }
+
+.wizard-pane {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-6);
+  max-width: 720px;
+}
+.wizard-pane h3 { font: 600 var(--text-lg)/1.3 var(--font-sans); margin: 0 0 var(--space-2); }
+.wizard-pane p.lead { font: 400 var(--text-sm)/1.5 var(--font-sans); color: var(--text-secondary); margin: 0 0 var(--space-5); }
+.wizard-actions { display: flex; gap: var(--space-2); justify-content: space-between; margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--border); }
+.wizard-actions__right { display: flex; gap: var(--space-2); }
+
+/* Radio cards */
+.c-radio-cards { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+.c-radio-card {
+  position: relative;
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  display: flex; flex-direction: column; gap: var(--space-3);
+  text-align: left;
+  transition: border-color var(--duration-fast) var(--ease), background var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease);
+}
+.c-radio-card:hover:not(.is-disabled) { background: var(--surface-hover); }
+.c-radio-card.is-selected { border-color: var(--primary); background: var(--primary-bg); box-shadow: var(--focus-ring); }
+.c-radio-card.is-disabled { opacity: 0.5; cursor: not-allowed; }
+.c-radio-card__icon { width: 48px; height: 48px; border-radius: var(--radius-md); background: var(--surface-2); display: grid; place-items: center; color: var(--brand-600); }
+.c-radio-card.is-selected .c-radio-card__icon { background: var(--surface); color: var(--brand-700); }
+.c-radio-card__title { font: 600 var(--text-md)/1.2 var(--font-sans); color: var(--text-primary); }
+.c-radio-card__body  { font: 400 var(--text-sm)/1.5 var(--font-sans); color: var(--text-secondary); margin: 0; }
+.c-radio-card__meta  { font: 500 var(--text-xs)/1 var(--font-sans); color: var(--text-muted); margin-top: auto; padding-top: var(--space-2); }
+.c-radio-card__check {
+  position: absolute; top: var(--space-3); right: var(--space-3);
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  display: grid; place-items: center;
+}
+.c-radio-card.is-selected .c-radio-card__check { background: var(--primary); border-color: var(--primary); color: white; }
+.c-radio-card.is-selected .c-radio-card__check svg { display: block; }
+.c-radio-card__check svg { display: none; }
+
+/* Form */
+.c-field { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-5); }
+.c-field__label { font: 500 var(--text-sm)/1 var(--font-sans); color: var(--text-primary); }
+.c-input {
+  height: 36px; width: 100%;
+  padding: 0 var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font: 400 var(--text-base)/1 var(--font-sans);
+  color: var(--text-primary);
+  transition: border-color var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease);
+}
+.c-input:focus-visible { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); }
+.c-input[aria-invalid="true"] { border-color: var(--danger); }
+.c-input[aria-invalid="true"]:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 30%, transparent); }
+.c-input--mono { font-family: var(--font-mono); font-size: var(--text-sm); }
+.c-field__hint { font: 400 var(--text-xs)/1.4 var(--font-sans); color: var(--text-muted); margin: 0; }
+.c-field__error { font: 500 var(--text-xs)/1.4 var(--font-sans); color: var(--danger); margin: 0; display: flex; align-items: center; gap: 6px; }
+.c-input-group { display: flex; gap: var(--space-2); }
+.c-input-group .c-input { flex: 1; }
+
+.preview-path {
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font: 400 var(--text-xs)/1.4 var(--font-mono);
+  color: var(--text-secondary);
+  word-break: break-all;
+}
+.preview-path__label { font: 500 var(--text-xs)/1 var(--font-sans); color: var(--text-muted); display: block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--font-sans); }
+
+/* Summary */
+.summary-list { display: grid; grid-template-columns: max-content 1fr; column-gap: var(--space-5); row-gap: var(--space-3); margin: 0 0 var(--space-5); padding: var(--space-4); background: var(--surface-2); border-radius: var(--radius-md); border: 1px solid var(--border); }
+.summary-list dt { font: 400 var(--text-xs)/1.4 var(--font-sans); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.summary-list dd { font: 500 var(--text-base)/1.4 var(--font-sans); color: var(--text-primary); margin: 0; }
+.summary-list dd.mono { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 400; word-break: break-all; }
+
+.note-box {
+  display: flex; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-md);
+  font: 400 var(--text-sm)/1.5 var(--font-sans);
+  color: var(--text-primary);
+}
+.note-box svg { color: var(--info); flex-shrink: 0; margin-top: 2px; }
+
+/* ==========================================================================
+   DIAGNÓSTICO
+   ========================================================================== */
+.diag-summary {
+  display: flex; align-items: center; gap: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: var(--space-5);
+}
+.diag-summary__circle {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: var(--warning-bg); color: var(--warning);
+  display: grid; place-items: center;
+  flex-shrink: 0;
+}
+.diag-summary__title { font: 600 var(--text-md)/1.2 var(--font-sans); margin: 0; }
+.diag-summary__counts { font: 400 var(--text-sm)/1.4 var(--font-sans); color: var(--text-secondary); margin: 4px 0 0; }
+.diag-summary__counts strong { font-weight: 500; color: var(--text-primary); }
+
+.diag-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden; }
+.diag-item { border-bottom: 1px solid var(--border); }
+.diag-item:last-child { border-bottom: 0; }
+.diag-item__head {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+.diag-item__icon { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; }
+.diag-item__icon--ok    { background: var(--success-bg); color: var(--success); }
+.diag-item__icon--warn  { background: var(--warning-bg); color: var(--warning); }
+.diag-item__icon--error { background: var(--danger-bg);  color: var(--danger); }
+.diag-item__title { font: 500 var(--text-base)/1.3 var(--font-sans); color: var(--text-primary); }
+.diag-item__msg   { font: 400 var(--text-sm)/1.4 var(--font-sans); color: var(--text-secondary); margin-top: 2px; }
+.diag-item__trail { display: flex; gap: var(--space-2); align-items: center; }
+.diag-item__detail {
+  display: none;
+  padding: 0 var(--space-5) var(--space-4) calc(var(--space-3) + 32px + var(--space-3));
+  font: 400 var(--text-sm)/1.5 var(--font-sans);
+  color: var(--text-secondary);
+}
+.diag-item.is-open .diag-item__detail { display: block; }
+.diag-item__detail-pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); font: 400 var(--text-xs)/1.5 var(--font-mono); color: var(--text-secondary); white-space: pre-wrap; margin: var(--space-2) 0 0; }
+.diag-toggle { background: transparent; border: 0; color: var(--text-muted); padding: 4px; cursor: pointer; transition: transform var(--duration-fast) var(--ease); display: flex; }
+.diag-item.is-open .diag-toggle { transform: rotate(90deg); color: var(--text-primary); }
+
+/* ==========================================================================
+   EMPTY
+   ========================================================================== */
+.c-empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-7) var(--space-5); text-align: center; }
+.c-empty__art { width: 64px; height: 64px; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center; color: var(--text-muted); }
+.c-empty__title { font: 600 var(--text-md)/1.3 var(--font-sans); color: var(--text-primary); margin: var(--space-2) 0 0; }
+.c-empty__body  { font: 400 var(--text-sm)/1.5 var(--font-sans); color: var(--text-secondary); margin: 0 0 var(--space-3); max-width: 36ch; text-wrap: pretty; }
+
+/* ==========================================================================
+   MODAL
+   ========================================================================== */
+.c-modal {
+  width: min(540px, 92vw);
+  max-height: 90vh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  background: var(--surface);
+  color: var(--text-primary);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.c-modal[open] { display: flex; }
+.c-modal::backdrop { background: rgb(20 28 12 / 0.45); backdrop-filter: blur(2px); }
+.c-modal--lg { width: min(720px, 92vw); }
+.c-modal--xl { width: min(880px, 94vw); }
+.c-modal__header { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border); }
+.c-modal__title  { font: 600 var(--text-lg)/1.3 var(--font-sans); margin: 0; flex: 1; letter-spacing: -0.01em; }
+.c-modal__body   { padding: var(--space-5); font: 400 var(--text-base)/1.5 var(--font-sans); color: var(--text-secondary); overflow-y: auto; flex: 1; }
+.c-modal__footer { display: flex; gap: var(--space-2); justify-content: flex-end; padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border); background: var(--surface-2); flex-shrink: 0; }
+.c-modal__footer--split { justify-content: space-between; }
+
+/* Live steps */
+.c-steps-live { list-style: none; padding: 0; margin: 0 0 var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+.c-steps-live li { display: grid; grid-template-columns: 24px 1fr; gap: var(--space-3); align-items: center; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font: 400 var(--text-sm)/1.3 var(--font-sans); color: var(--text-muted); }
+.c-steps-live li.is-done { color: var(--text-primary); }
+.c-steps-live li.is-current { color: var(--text-primary); background: var(--surface-2); font-weight: 500; }
+.c-steps-live .step-icon { display: grid; place-items: center; width: 24px; height: 24px; }
+.c-steps-live li.is-pending .step-icon { color: var(--text-muted); }
+.c-steps-live li.is-current .step-icon { color: var(--primary); }
+.c-steps-live li.is-done .step-icon { color: var(--success); }
+
+/* Log block */
+.c-log {
+  background: #0F1410;
+  color: #D5DCC8;
+  font: 400 12px/1.55 var(--font-mono);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  max-height: 280px;
+  min-height: 180px;
+  overflow-y: auto;
+  margin: 0;
+  border: 1px solid #1F2820;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.c-log__line--info  { color: #A9BF6A; }
+.c-log__line--ok    { color: #6FBE7A; }
+.c-log__line--warn  { color: #E6A552; }
+.c-log__line--error { color: #F08278; }
+
+/* Logs modal — terminal full */
+.c-modal--terminal .c-modal__body {
+  padding: 0;
+  background: #0F1410;
+}
+.c-modal--terminal .c-log {
+  border: 0; border-radius: 0;
+  max-height: none; min-height: 360px; height: 100%;
+  margin: 0;
+}
+.terminal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-2) var(--space-4);
+  background: #1A201A; color: #D5DCC8;
+  font: 500 var(--text-xs)/1 var(--font-mono);
+  border-bottom: 1px solid #1F2820;
+}
+.terminal-status { display: inline-flex; align-items: center; gap: 6px; }
+.terminal-status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); animation: polling-pulse 1.5s ease-in-out infinite; }
+.terminal-status.is-paused .dot { background: var(--warning); animation: none; }
+
+/* Error modal */
+.error-block { display: flex; flex-direction: column; gap: var(--space-4); }
+.error-block dt { font: 500 var(--text-xs)/1.2 var(--font-sans); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: var(--space-1); }
+.error-block dd { margin: 0; }
+.error-block .mono-block { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); font: 400 12px/1.5 var(--font-mono); color: var(--text-primary); white-space: pre-wrap; word-break: break-word; max-height: 140px; overflow-y: auto; }
+.error-block .exit-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); border-radius: var(--radius-pill); font: 500 var(--text-xs)/1 var(--font-mono); }
+
+/* Toast container */
+.toast-stack { position: fixed; bottom: var(--space-5); right: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); z-index: 9999; }
+.c-toast {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--success);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  font: 500 var(--text-sm)/1.4 var(--font-sans);
+  color: var(--text-primary);
+  max-width: 380px;
+  animation: toast-in 200ms var(--ease);
+}
+.c-toast--danger { border-left-color: var(--danger); }
+.c-toast--warning { border-left-color: var(--warning); }
+.c-toast svg { flex-shrink: 0; color: var(--success); }
+.c-toast--danger svg { color: var(--danger); }
+.c-toast--warning svg { color: var(--warning); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Tab panel reveal */
+.tab-panel { display: none; }
+.tab-panel.is-active { display: block; animation: fade-in 180ms var(--ease); }
+@keyframes fade-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+
+/* Skeleton */
+.c-skel {
+  display: inline-block;
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-hover) 50%, var(--surface-2) 100%);
+  background-size: 200% 100%;
+  animation: skel 1.4s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+.c-skel--circle { border-radius: 50%; }
+@keyframes skel { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+
+</style>
+</head>
+<body>
+
+<!-- Reusable SVG sprite (Lucide icons) -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <defs>
+    <symbol id="i-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+    <symbol id="i-plus-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-stethoscope" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M9 2v2M15 20v2M9 20v2M2 15h2M2 9h2M20 15h2M20 9h2"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></symbol>
+    <symbol id="i-container" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 7.7c0-.6-.4-1.2-.8-1.5l-6.3-3.9a1.72 1.72 0 0 0-1.7 0l-10.3 6c-.5.2-.9.8-.9 1.4v6.6c0 .5.4 1.2.8 1.5l6.3 3.9a1.72 1.72 0 0 0 1.7 0l10.3-6c.5-.3.9-1 .9-1.5Z"/><path d="M10 21.9V14L2.1 9.1"/><path d="m10 14 11.9-6.9"/><path d="M14 19.5V8.5"/><path d="M18 17.2V6.2"/></symbol>
+    <symbol id="i-alert-triangle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+    <symbol id="i-circle-dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-external-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></symbol>
+    <symbol id="i-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-python" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C7.5 2 8 5 8 5l.01 3H12v1H6.5S2 8.5 2 13s4 4 4 4h2v-2.5c0-2 1.5-3.5 3.5-3.5h5c1.93 0 3.5-1.57 3.5-3.5v-3S20.5 2 16 2C13.81 2 12 2 12 2z"/><circle cx="9" cy="5" r=".5" fill="currentColor"/></symbol>
+    <symbol id="i-r-lang" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h10c2.5 0 4 1.5 4 3.5S15.5 12 13 12H8"/><path d="M3 5v14"/><path d="M3 12h6"/><path d="m11 12 7 7"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <!-- HEADER -->
+  <header class="app__header">
+    <div class="app__brand">
+      <div class="app__logo" aria-hidden="true">
+        <svg width="18" height="18"><use href="#i-box"/></svg>
+      </div>
+      <div>
+        <h1 class="app__title">Podman-Go</h1>
+        <p class="app__subtitle">Taller INEGI · Contenedores con Podman</p>
+      </div>
+    </div>
+    <div class="app__header-meta">
+      <div class="c-polling is-active" id="polling" role="status" aria-live="off">
+        <span class="c-polling__dot" aria-hidden="true"></span>
+        <span class="c-polling__label">Sincronizado hace 2 s</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- TABS -->
+  <nav class="c-tabs" role="tablist" aria-label="Secciones del launcher">
+    <button class="c-tabs__tab is-active" role="tab" aria-selected="true"  aria-controls="panel-estado" id="tab-estado" data-tab="estado" tabindex="0">
+      <svg width="16" height="16" aria-hidden="true"><use href="#i-activity"/></svg> Estado
+    </button>
+    <button class="c-tabs__tab" role="tab" aria-selected="false" aria-controls="panel-crear" id="tab-crear" data-tab="crear" tabindex="-1">
+      <svg width="16" height="16" aria-hidden="true"><use href="#i-plus-square"/></svg> Crear proyecto
+    </button>
+    <button class="c-tabs__tab" role="tab" aria-selected="false" aria-controls="panel-diag" id="tab-diag" data-tab="diag" tabindex="-1">
+      <svg width="16" height="16" aria-hidden="true"><use href="#i-stethoscope"/></svg> Diagnóstico
+    </button>
+  </nav>
+
+  <main class="app__main">
+
+    <!-- ====================================================================
+         PANEL · ESTADO
+         ==================================================================== -->
+    <section class="tab-panel is-active" id="panel-estado" role="tabpanel" aria-labelledby="tab-estado" tabindex="0" data-screen-label="Estado">
+      <div class="page-header">
+        <div>
+          <h2 class="page-header__title">Estado del entorno</h2>
+          <p class="page-header__subtitle">Se actualiza automáticamente cada 5 segundos.</p>
+        </div>
+        <div class="page-header__actions">
+          <button class="c-btn c-btn--secondary c-btn--sm" id="btn-refresh">
+            <svg width="14" height="14" aria-hidden="true"><use href="#i-refresh"/></svg>
+            Refrescar ahora
+          </button>
+        </div>
+      </div>
+
+      <div class="c-grid">
+
+        <!-- 1. Host -->
+        <article class="c-card c-card--ok" aria-labelledby="card-host-title">
+          <header class="c-card__header">
+            <span class="c-card__icon"><svg width="18" height="18"><use href="#i-cpu"/></svg></span>
+            <h3 class="c-card__title" id="card-host-title">Equipo</h3>
+          </header>
+          <div class="c-card__body">
+            <dl class="c-kv">
+              <dt>Sistema</dt>
+              <dd>Windows 11 Pro · 23H2</dd>
+              <dt>Memoria RAM</dt>
+              <dd id="ram-readout">9.2 GB libres de 16 GB</dd>
+              <dt>Procesador</dt>
+              <dd>Intel Core i7-1255U · 12 hilos</dd>
+            </dl>
+            <div class="c-bar" aria-hidden="true"><div class="c-bar__fill" style="width:42%"></div></div>
+          </div>
+        </article>
+
+        <!-- 2. Podman -->
+        <article class="c-card c-card--ok" aria-labelledby="card-podman-title">
+          <header class="c-card__header">
+            <span class="c-card__icon"><svg width="18" height="18"><use href="#i-package"/></svg></span>
+            <h3 class="c-card__title" id="card-podman-title">Podman</h3>
+          </header>
+          <div class="c-card__body">
+            <dl class="c-kv">
+              <dt>Estado</dt>
+              <dd><span class="c-badge c-badge--success"><span class="c-badge__dot"></span>Instalado</span></dd>
+              <dt>Versión</dt>
+              <dd>5.3.1</dd>
+              <dt>Cliente API</dt>
+              <dd>compatible</dd>
+            </dl>
+          </div>
+        </article>
+
+        <!-- 3. WSL -->
+        <article class="c-card c-card--ok" aria-labelledby="card-wsl-title">
+          <header class="c-card__header">
+            <span class="c-card__icon"><svg width="18" height="18"><use href="#i-terminal"/></svg></span>
+            <h3 class="c-card__title" id="card-wsl-title">WSL</h3>
+          </header>
+          <div class="c-card__body">
+            <dl class="c-kv">
+              <dt>Estado</dt>
+              <dd><span class="c-badge c-badge--success"><span class="c-badge__dot"></span>Instalado</span></dd>
+              <dt>Versión</dt>
+              <dd>2.3.26.0</dd>
+              <dt>Distribución predeterminada</dt>
+              <dd>Ubuntu-22.04 <span style="color:var(--text-muted);font-weight:400">· WSL 2</span></dd>
+            </dl>
+          </div>
+        </article>
+
+        <!-- 4. Distribuciones WSL -->
+        <article class="c-card c-card--brand c-card--span-2" aria-labelledby="card-distros-title">
+          <header class="c-card__header">
+            <span class="c-card__icon"><svg width="18" height="18"><use href="#i-layers"/></svg></span>
+            <h3 class="c-card__title" id="card-distros-title">Distribuciones WSL</h3>
+            <div class="c-card__actions">
+              <span class="c-badge c-badge--neutral">3 distribuciones</span>
+            </div>
+          </header>
+          <ul class="c-list" role="list">
+            <li class="c-list__item">
+              <span class="c-status-dot c-status-dot--ok" aria-hidden="true"></span>
+              <div>
+                <div class="c-list__title">
+                  <svg class="c-star" width="14" height="14" aria-label="Predeterminada"><use href="#i-star"/></svg>
+                  Ubuntu-22.04
+                  <span class="c-badge c-badge--brand">Predeterminada</span>
+                </div>
+                <div class="c-list__meta">WSL 2 · 1.4 GB en uso</div>
+              </div>
+              <div class="c-list__trailing"><span class="c-badge c-badge--success"><span class="c-badge__dot"></span>En ejecución</span></div>
+            </li>
+            <li class="c-list__item">
+              <span class="c-status-dot c-status-dot--ok" aria-hidden="true"></span>
+              <div>
+                <div class="c-list__title">
+                  podman-machine-default
+                  <span class="c-badge c-badge--neutral">Creada por Podman</span>
+                </div>
+                <div class="c-list__meta">WSL 2 · Fedora CoreOS</div>
+              </div>
+              <div class="c-list__trailing"><span class="c-badge c-badge--success"><span class="c-badge__dot"></span>En ejecución</span></div>
+            </li>
+            <li class="c-list__item">
+              <span class="c-status-dot c-status-dot--idle" aria-hidden="true"></span>
+              <div>
+                <div class="c-list__title">Debian-12</div>
+                <div class="c-list__meta">WSL 2 · Sin uso desde hace 14 días</div>
+              </div>
+              <div class="c-list__trailing"><span class="c-badge c-badge--neutral"><span class="c-badge__dot"></span>Detenida</span></div>
+            </li>
+          </ul>
+        </article>
+
+        <!-- 5. Máquinas Podman -->
+        <article class="c-card c-card--ok c-card--span-2" aria-labelledby="card-machines-title">
+          <header class="c-card__header">
+            <span class="c-card__icon"><svg width="18" height="18"><use href="#i-box"/></svg></span>
+            <h3 class="c-card__title" id="card-machines-title">Máquinas Podman</h3>
+          </header>
+          <div class="c-card__body c-machine">
+            <div class="c-machine__header">
+              <span class="c-machine__name">podman-default</span>
+              <span class="c-badge c-badge--brand">Predeterminada</span>
+              <span class="c-badge c-badge--success"><span class="c-badge__dot"></span>En ejecución</span>
+            </div>
+            <div class="c-metrics">
+              <div class="c-metric">
+                <span class="c-metric__label">CPUs</span>
+                <span class="c-metric__value">4</span>
+              </div>
+              <div class="c-metric">
+                <span class="c-metric__label">Memoria</span>
+                <span class="c-metric__value">8 GB</span>
+              </div>
+              <div class="c-metric">
+                <span class="c-metric__label">Disco</span>
+                <span class="c-metric__value">42 / 100 GB</span>
+              </div>
+              <div class="c-metric">
+                <span class="c-metric__label">Uptime</span>
+                <span class="c-metric__value">3h 12m</span>
+              </div>
+            </div>
+            <div class="c-machine__actions">
+              <button class="c-btn c-btn--secondary c-btn--sm">
+                <svg width="14" height="14"><use href="#i-square"/></svg>Detener
+              </button>
+              <button class="c-btn c-btn--secondary c-btn--sm" data-modal="m-recreate">
+                <svg width="14" height="14"><use href="#i-rotate"/></svg>Recrear
+              </button>
+              <button class="c-btn c-btn--danger c-btn--sm" data-modal="m-confirm">
+                <svg width="14" height="14"><use href="#i-trash"/></svg>Eliminar
+              </button>
+            </div>
+
+            <hr style="border:0;border-top:1px solid var(--border);margin:var(--space-2) 0">
+
+            <div class="c-machine__header">
+              <span class="c-machine__name">podman-talleres</span>
+              <span class="c-badge c-badge--warning"><span class="c-badge__dot"></span>Memoria baja</span>
+              <span class="c-badge c-badge--neutral"><span class="c-badge__dot"></span>Detenida</span>
+            </div>
+            <div class="c-metrics">
+              <div class="c-metric"><span class="c-metric__label">CPUs</span><span class="c-metric__value">2</span></div>
+              <div class="c-metric"><span class="c-metric__label">Memoria</span><span class="c-metric__value" style="color:var(--warning)">2 GB</span></div>
+              <div class="c-metric"><span class="c-metric__label">Disco</span><span class="c-metric__value">8 / 50 GB</span></div>
+            </div>
+            <div class="c-machine__actions">
+              <button class="c-btn c-btn--primary c-btn--sm">
+                <svg width="14" height="14"><use href="#i-play"/></svg>Iniciar
+              </button>
+              <button class="c-btn c-btn--secondary c-btn--sm" data-modal="m-recreate">
+                <svg width="14" height="14"><use href="#i-rotate"/></svg>Recrear
+              </button>
+              <button class="c-btn c-btn--danger c-btn--sm" data-modal="m-confirm">
+                <svg width="14" height="14"><use href="#i-trash"/></svg>Eliminar
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <!-- 6. Containers -->
+        <article class="c-card c-card--ok c-card--span-2" aria-labelledby="card-cont-title">
+          <header class="c-card__header">
+            <span class="c-card__icon"><svg width="18" height="18"><use href="#i-container"/></svg></span>
+            <h3 class="c-card__title" id="card-cont-title">Containers en ejecución</h3>
+            <div class="c-card__actions">
+              <span class="c-badge c-badge--neutral">2 activos</span>
+            </div>
+          </header>
+          <div>
+            <div class="c-container">
+              <div class="c-container__head">
+                <span class="c-status-dot c-status-dot--ok" aria-hidden="true"></span>
+                <span class="c-container__name">jupyter-encuesta-2024</span>
+                <span class="c-container__id">a3f2b9c1</span>
+                <span class="c-badge c-badge--success"><span class="c-badge__dot"></span>En ejecución</span>
+                <div style="flex:1"></div>
+                <button class="c-btn c-btn--tertiary c-btn--sm" data-modal="m-logs">
+                  <svg width="14" height="14"><use href="#i-terminal"/></svg> Ver logs
+                </button>
+              </div>
+              <div class="c-container__meta">
+                <span><strong>quay.io/jupyter/scipy-notebook:lab-4.2.0</strong></span>
+                <div class="c-ports">
+                  <span class="c-port-chip">8888 → 8888</span>
+                </div>
+              </div>
+            </div>
+            <div class="c-container">
+              <div class="c-container__head">
+                <span class="c-status-dot c-status-dot--ok" aria-hidden="true"></span>
+                <span class="c-container__name">postgres-taller</span>
+                <span class="c-container__id">7e9d4f01</span>
+                <span class="c-badge c-badge--success"><span class="c-badge__dot"></span>En ejecución</span>
+                <div style="flex:1"></div>
+                <button class="c-btn c-btn--tertiary c-btn--sm" data-modal="m-logs">
+                  <svg width="14" height="14"><use href="#i-terminal"/></svg> Ver logs
+                </button>
+              </div>
+              <div class="c-container__meta">
+                <span><strong>docker.io/library/postgres:16-alpine</strong></span>
+                <div class="c-ports">
+                  <span class="c-port-chip">5432 → 5432</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 7. Errores recientes (warning, no critical) -->
+        <article class="c-card c-card--warn c-card--span-2" aria-labelledby="card-errors-title">
+          <header class="c-card__header">
+            <span class="c-card__icon"><svg width="18" height="18"><use href="#i-alert-triangle"/></svg></span>
+            <h3 class="c-card__title" id="card-errors-title">Eventos recientes</h3>
+          </header>
+          <div>
+            <div class="c-error-row">
+              <svg class="c-error-row__icon" width="16" height="16"><use href="#i-alert-triangle"/></svg>
+              <div class="c-error-row__text">La máquina <strong>podman-talleres</strong> se detuvo automáticamente por memoria insuficiente. <a href="#" data-modal="m-error" style="color:var(--primary)">Ver detalle</a></div>
+              <div class="c-error-row__time">hace 4 min</div>
+            </div>
+            <div class="c-error-row">
+              <svg class="c-error-row__icon" width="16" height="16"><use href="#i-alert-triangle"/></svg>
+              <div class="c-error-row__text">No se pudo descargar <strong>quay.io/jupyter/r-notebook</strong>. Verifica tu conexión.</div>
+              <div class="c-error-row__time">hace 12 min</div>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         PANEL · CREAR
+         ==================================================================== -->
+    <section class="tab-panel" id="panel-crear" role="tabpanel" aria-labelledby="tab-crear" tabindex="0" data-screen-label="Crear proyecto">
+      <div class="page-header">
+        <div>
+          <h2 class="page-header__title">Crear proyecto del taller</h2>
+          <p class="page-header__subtitle">Genera una carpeta con la plantilla seleccionada y ábrela en VS Code.</p>
+        </div>
+      </div>
+
+      <ol class="c-stepper" id="wizard-stepper" aria-label="Progreso del wizard">
+        <li class="c-stepper__step is-current" data-step="1" aria-current="step"><span class="num">1</span> Plantilla</li>
+        <li class="c-stepper__step"            data-step="2"><span class="num">2</span> Ubicación</li>
+        <li class="c-stepper__step"            data-step="3"><span class="num">3</span> Resumen</li>
+      </ol>
+
+      <!-- Paso 1 -->
+      <div class="wizard-pane" data-wizard-step="1">
+        <h3>Elige una plantilla</h3>
+        <p class="lead">Cada plantilla incluye un container preconfigurado y un cuaderno de ejemplo.</p>
+
+        <div class="c-radio-cards" role="radiogroup" aria-label="Plantilla">
+          <button type="button" class="c-radio-card is-selected" role="radio" aria-checked="true" data-template="python">
+            <span class="c-radio-card__check"><svg width="12" height="12"><use href="#i-check"/></svg></span>
+            <span class="c-radio-card__icon"><svg width="24" height="24"><use href="#i-python"/></svg></span>
+            <span class="c-radio-card__title">Python + Jupyter</span>
+            <p class="c-radio-card__body">Notebook con pandas, numpy y matplotlib preinstalados.</p>
+            <span class="c-radio-card__meta">Plantilla disponible · 84 MB</span>
+          </button>
+
+          <button type="button" class="c-radio-card" role="radio" aria-checked="false" data-template="r">
+            <span class="c-radio-card__check"><svg width="12" height="12"><use href="#i-check"/></svg></span>
+            <span class="c-radio-card__icon"><svg width="24" height="24"><use href="#i-r-lang"/></svg></span>
+            <span class="c-radio-card__title">R + RStudio Server</span>
+            <p class="c-radio-card__body">RStudio en el navegador, con tidyverse y ggplot2.</p>
+            <span class="c-radio-card__meta">Plantilla disponible · 142 MB</span>
+          </button>
+        </div>
+
+        <div class="wizard-actions">
+          <button class="c-btn c-btn--tertiary">Cancelar</button>
+          <div class="wizard-actions__right">
+            <button class="c-btn c-btn--primary" data-wizard-next>Continuar
+              <svg width="14" height="14"><use href="#i-chevron-right"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Paso 2 -->
+      <div class="wizard-pane" data-wizard-step="2" hidden>
+        <h3>Dale un nombre y elige dónde guardarlo</h3>
+        <p class="lead">El proyecto se creará dentro de la carpeta elegida. Si ya existe una carpeta con ese nombre, te avisaremos.</p>
+
+        <div class="c-field">
+          <label class="c-field__label" for="proj-name">Nombre del proyecto</label>
+          <input id="proj-name" class="c-input c-input--mono" type="text" value="encuesta-ingresos" aria-describedby="proj-name-hint" autocomplete="off">
+          <p id="proj-name-hint" class="c-field__hint">Solo letras, números, guión y guión bajo.</p>
+        </div>
+
+        <div class="c-field">
+          <label class="c-field__label" for="proj-folder">Carpeta destino</label>
+          <div class="c-input-group">
+            <input id="proj-folder" class="c-input c-input--mono" type="text" readonly value="C:\Users\maria\Documents\Talleres\INEGI">
+            <button type="button" class="c-btn c-btn--secondary">
+              <svg width="14" height="14"><use href="#i-folder"/></svg> Examinar…
+            </button>
+          </div>
+        </div>
+
+        <div class="preview-path">
+          <span class="preview-path__label">Se creará en</span>
+          <span id="preview-final">C:\Users\maria\Documents\Talleres\INEGI\encuesta-ingresos</span>
+        </div>
+
+        <div class="wizard-actions">
+          <button class="c-btn c-btn--tertiary" data-wizard-back>Atrás</button>
+          <div class="wizard-actions__right">
+            <button class="c-btn c-btn--secondary">Cancelar</button>
+            <button class="c-btn c-btn--primary" data-wizard-next>Continuar
+              <svg width="14" height="14"><use href="#i-chevron-right"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Paso 3 -->
+      <div class="wizard-pane" data-wizard-step="3" hidden>
+        <h3>Revisa y confirma</h3>
+        <p class="lead">Si todo se ve bien, se descomprimirá la plantilla y se abrirá VS Code automáticamente.</p>
+
+        <dl class="summary-list">
+          <dt>Plantilla</dt>
+          <dd id="summary-template">Python + Jupyter</dd>
+          <dt>Nombre</dt>
+          <dd class="mono">encuesta-ingresos</dd>
+          <dt>Ubicación final</dt>
+          <dd class="mono">C:\Users\maria\Documents\Talleres\INEGI\encuesta-ingresos</dd>
+          <dt>Tamaño aproximado</dt>
+          <dd>84 MB · 12 archivos</dd>
+        </dl>
+
+        <div class="note-box">
+          <svg width="16" height="16"><use href="#i-info"/></svg>
+          <span>Al continuar se descomprimirá la plantilla y se abrirá VS Code en la nueva carpeta.</span>
+        </div>
+
+        <div class="wizard-actions">
+          <button class="c-btn c-btn--tertiary" data-wizard-back>Atrás</button>
+          <div class="wizard-actions__right">
+            <button class="c-btn c-btn--secondary">Cancelar</button>
+            <button class="c-btn c-btn--primary" id="finish-wizard">
+              Crear y abrir en VS Code
+              <svg width="14" height="14"><use href="#i-external-link"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         PANEL · DIAGNÓSTICO
+         ==================================================================== -->
+    <section class="tab-panel" id="panel-diag" role="tabpanel" aria-labelledby="tab-diag" tabindex="0" data-screen-label="Diagnóstico">
+      <div class="page-header">
+        <div>
+          <h2 class="page-header__title">Diagnóstico del entorno</h2>
+          <p class="page-header__subtitle">Verificación automática de los componentes necesarios para el taller.</p>
+        </div>
+        <div class="page-header__actions">
+          <button class="c-btn c-btn--secondary c-btn--sm">
+            <svg width="14" height="14"><use href="#i-refresh"/></svg>
+            Ejecutar de nuevo
+          </button>
+        </div>
+      </div>
+
+      <div class="diag-summary">
+        <div class="diag-summary__circle">
+          <svg width="24" height="24"><use href="#i-alert-triangle"/></svg>
+        </div>
+        <div>
+          <h3 class="diag-summary__title">Hay aspectos que requieren tu atención</h3>
+          <p class="diag-summary__counts"><strong>5</strong> correctos · <strong>1</strong> advertencia · <strong>1</strong> problema</p>
+        </div>
+      </div>
+
+      <div class="diag-list" role="list">
+        <article class="diag-item" role="listitem">
+          <div class="diag-item__head">
+            <div class="diag-item__icon diag-item__icon--ok"><svg width="14" height="14"><use href="#i-check"/></svg></div>
+            <div>
+              <div class="diag-item__title">Versión de Windows compatible</div>
+              <div class="diag-item__msg">Windows 11 versión 23H2 detectada.</div>
+            </div>
+            <div class="diag-item__trail">
+              <span class="c-badge c-badge--success">Correcto</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="diag-item" role="listitem">
+          <div class="diag-item__head">
+            <div class="diag-item__icon diag-item__icon--ok"><svg width="14" height="14"><use href="#i-check"/></svg></div>
+            <div>
+              <div class="diag-item__title">Virtualización habilitada en BIOS</div>
+              <div class="diag-item__msg">Hyper-V y VT-x activos.</div>
+            </div>
+            <div class="diag-item__trail">
+              <span class="c-badge c-badge--success">Correcto</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="diag-item" role="listitem">
+          <div class="diag-item__head">
+            <div class="diag-item__icon diag-item__icon--warn"><svg width="14" height="14"><use href="#i-alert-triangle"/></svg></div>
+            <div>
+              <div class="diag-item__title">WSL2 instalado y actualizado</div>
+              <div class="diag-item__msg">WSL está instalado pero el kernel necesita actualizarse.</div>
+            </div>
+            <div class="diag-item__trail">
+              <span class="c-badge c-badge--warning">Advertencia</span>
+              <button class="c-btn c-btn--secondary c-btn--sm">Arreglar</button>
+              <button class="diag-toggle" aria-label="Ver detalle" aria-expanded="false">
+                <svg width="16" height="16"><use href="#i-chevron-right"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="diag-item__detail">
+            <p>El kernel detectado es <strong>5.15.137.3-1</strong>. La versión recomendada es <strong>5.15.153.1-2</strong> o superior. Esta actualización mejora la estabilidad de Podman Machine y resuelve un problema conocido con archivos compartidos en Windows 11 23H2.</p>
+            <pre class="diag-item__detail-pre">$ wsl --update
+Comprobando actualizaciones...
+Versión del kernel: 5.15.137.3-1 → 5.15.153.1-2</pre>
+          </div>
+        </article>
+
+        <article class="diag-item" role="listitem">
+          <div class="diag-item__head">
+            <div class="diag-item__icon diag-item__icon--ok"><svg width="14" height="14"><use href="#i-check"/></svg></div>
+            <div>
+              <div class="diag-item__title">Distribución Linux disponible</div>
+              <div class="diag-item__msg">Ubuntu-22.04 detectada como distribución predeterminada.</div>
+            </div>
+            <div class="diag-item__trail">
+              <span class="c-badge c-badge--success">Correcto</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="diag-item is-open" role="listitem">
+          <div class="diag-item__head">
+            <div class="diag-item__icon diag-item__icon--error"><svg width="14" height="14"><use href="#i-x"/></svg></div>
+            <div>
+              <div class="diag-item__title">Podman instalado</div>
+              <div class="diag-item__msg">No se encontró Podman. Necesitas instalarlo para continuar.</div>
+            </div>
+            <div class="diag-item__trail">
+              <span class="c-badge c-badge--danger">Problema</span>
+              <button class="c-btn c-btn--primary c-btn--sm">Arreglar</button>
+              <button class="diag-toggle" aria-label="Ocultar detalle" aria-expanded="true">
+                <svg width="16" height="16"><use href="#i-chevron-right"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="diag-item__detail">
+            <p>Podman no se encuentra en el <code>PATH</code> del sistema. Al elegir <strong>Arreglar</strong>, el launcher descargará e instalará la versión recomendada (5.3.1) usando <code>winget</code>.</p>
+            <pre class="diag-item__detail-pre">$ where podman
+INFO: No se pudo encontrar archivos para el patrón dado(s).</pre>
+          </div>
+        </article>
+
+        <article class="diag-item" role="listitem">
+          <div class="diag-item__head">
+            <div class="diag-item__icon diag-item__icon--ok"><svg width="14" height="14"><use href="#i-check"/></svg></div>
+            <div>
+              <div class="diag-item__title">Máquina Podman lista</div>
+              <div class="diag-item__msg">podman-default está activa con 4 CPUs y 8 GB de RAM.</div>
+            </div>
+            <div class="diag-item__trail">
+              <span class="c-badge c-badge--success">Correcto</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="diag-item" role="listitem">
+          <div class="diag-item__head">
+            <div class="diag-item__icon diag-item__icon--ok"><svg width="14" height="14"><use href="#i-check"/></svg></div>
+            <div>
+              <div class="diag-item__title">Conexión a registros de imágenes</div>
+              <div class="diag-item__msg">Acceso confirmado a quay.io, docker.io y ghcr.io.</div>
+            </div>
+            <div class="diag-item__trail">
+              <span class="c-badge c-badge--success">Correcto</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="app__footer">
+    <span>Podman-Go · Versión 1.0.0</span>
+    <a href="#"><svg width="12" height="12"><use href="#i-external-link"/></svg> Documentación del taller</a>
+  </footer>
+</div>
+
+<!-- ========================================================================
+     MODALES
+     ======================================================================== -->
+
+<!-- Confirmación destructiva -->
+<dialog class="c-modal" id="m-confirm" aria-labelledby="m-confirm-title" aria-describedby="m-confirm-body">
+  <header class="c-modal__header">
+    <h2 class="c-modal__title" id="m-confirm-title">¿Eliminar la máquina "podman-default"?</h2>
+    <button class="c-btn c-btn--icon c-btn--tertiary c-btn--sm" aria-label="Cerrar" data-close>
+      <svg width="14" height="14"><use href="#i-x"/></svg>
+    </button>
+  </header>
+  <div class="c-modal__body" id="m-confirm-body">
+    Esta acción detendrá la máquina y borrará todos los containers e imágenes que viven en ella. <strong>No se puede deshacer.</strong>
+  </div>
+  <footer class="c-modal__footer">
+    <button class="c-btn c-btn--secondary" data-close autofocus>Cancelar</button>
+    <button class="c-btn c-btn--danger-solid" data-close>Eliminar máquina</button>
+  </footer>
+</dialog>
+
+<!-- Recrear con log en vivo -->
+<dialog class="c-modal c-modal--lg" id="m-recreate" aria-labelledby="m-recreate-title">
+  <header class="c-modal__header">
+    <h2 class="c-modal__title" id="m-recreate-title">Recreando "podman-default"</h2>
+    <button class="c-btn c-btn--icon c-btn--tertiary c-btn--sm" aria-label="Cerrar" data-close>
+      <svg width="14" height="14"><use href="#i-x"/></svg>
+    </button>
+  </header>
+  <div class="c-modal__body">
+    <ol class="c-steps-live" id="recreate-steps">
+      <li class="is-done">
+        <span class="step-icon"><svg width="16" height="16"><use href="#i-check-circle"/></svg></span>
+        Deteniendo máquina actual
+      </li>
+      <li class="is-done">
+        <span class="step-icon"><svg width="16" height="16"><use href="#i-check-circle"/></svg></span>
+        Eliminando configuración previa
+      </li>
+      <li class="is-current">
+        <span class="step-icon"><svg width="16" height="16" class="spin"><use href="#i-loader"/></svg></span>
+        Inicializando nueva máquina
+      </li>
+      <li class="is-pending">
+        <span class="step-icon"><svg width="16" height="16"><use href="#i-circle-dot"/></svg></span>
+        Iniciando máquina
+      </li>
+    </ol>
+    <pre class="c-log" role="log" aria-live="polite" id="recreate-log"><span class="c-log__line--info">$ podman machine stop podman-default</span>
+Machine "podman-default" stopped successfully
+<span class="c-log__line--ok">✓ Máquina detenida en 1.2s</span>
+
+<span class="c-log__line--info">$ podman machine rm podman-default --force</span>
+Removing machine "podman-default"
+<span class="c-log__line--ok">✓ Configuración eliminada</span>
+
+<span class="c-log__line--info">$ podman machine init podman-default --cpus=4 --memory=8192 --disk-size=100</span>
+Downloading VM image: fedora-coreos-39.20231119.3.0-wsl.x86_64.tar.xz
+Extracting compressed file: 38% [████████░░░░░░░░░░░░] 312 MB / 821 MB</pre>
+  </div>
+  <footer class="c-modal__footer">
+    <button class="c-btn c-btn--secondary" data-close>Ejecutar en segundo plano</button>
+    <button class="c-btn c-btn--primary" data-close disabled>Cerrar</button>
+  </footer>
+</dialog>
+
+<!-- Logs de container -->
+<dialog class="c-modal c-modal--xl c-modal--terminal" id="m-logs" aria-labelledby="m-logs-title">
+  <header class="c-modal__header">
+    <h2 class="c-modal__title" id="m-logs-title">Logs · jupyter-encuesta-2024</h2>
+    <button class="c-btn c-btn--icon c-btn--tertiary c-btn--sm" aria-label="Cerrar" data-close>
+      <svg width="14" height="14"><use href="#i-x"/></svg>
+    </button>
+  </header>
+  <div class="c-modal__body">
+    <div class="terminal-header">
+      <span class="terminal-status" id="logs-status">
+        <span class="dot"></span>
+        Transmitiendo en vivo
+      </span>
+      <span style="color:#7A8270">Container ID a3f2b9c1 · 1284 líneas</span>
+    </div>
+    <pre class="c-log" role="log" aria-live="polite" id="logs-stream">[2026-05-04 14:32:01] <span class="c-log__line--info">[I 2026-05-04 14:32:01.224 ServerApp]</span> jupyter_lsp | extension was successfully linked.
+[2026-05-04 14:32:01] [I 2026-05-04 14:32:01.231 ServerApp] jupyter_server_terminals | extension was successfully linked.
+[2026-05-04 14:32:01] [I 2026-05-04 14:32:01.235 ServerApp] jupyterlab | extension was successfully linked.
+[2026-05-04 14:32:01] [I 2026-05-04 14:32:01.490 ServerApp] notebook_shim | extension was successfully linked.
+[2026-05-04 14:32:01] <span class="c-log__line--ok">[I 2026-05-04 14:32:01.512 ServerApp] notebook_shim | extension was successfully loaded.</span>
+[2026-05-04 14:32:01] [I 2026-05-04 14:32:01.514 ServerApp] jupyter_lsp | extension was successfully loaded.
+[2026-05-04 14:32:02] <span class="c-log__line--ok">[I 2026-05-04 14:32:02.001 ServerApp] Jupyter Server 2.14.0 is running at:</span>
+[2026-05-04 14:32:02] [I 2026-05-04 14:32:02.001 ServerApp] http://a3f2b9c1:8888/lab?token=*****
+[2026-05-04 14:32:02] [I 2026-05-04 14:32:02.002 ServerApp]     http://127.0.0.1:8888/lab?token=*****
+[2026-05-04 14:32:18] <span class="c-log__line--warn">[W 2026-05-04 14:32:18.339 ServerApp] 404 GET /api/kernels/abc123/channels?session_id=xyz</span>
+[2026-05-04 14:32:42] [I 2026-05-04 14:32:42.118 ServerApp] Kernel started: 8b3d5fa2-9c1e-4b8a-a7f6
+[2026-05-04 14:33:05] [I 2026-05-04 14:33:05.557 ServerApp] Saving file at /work/encuesta-2024.ipynb</pre>
+  </div>
+  <footer class="c-modal__footer c-modal__footer--split">
+    <button class="c-btn c-btn--tertiary c-btn--sm" id="btn-clear-logs">
+      <svg width="14" height="14"><use href="#i-eraser"/></svg> Limpiar pantalla
+    </button>
+    <div style="display:flex;gap:8px">
+      <button class="c-btn c-btn--secondary" id="btn-pause-logs">
+        <svg width="14" height="14"><use href="#i-pause"/></svg> Pausar
+      </button>
+      <button class="c-btn c-btn--primary" data-close>Cerrar</button>
+    </div>
+  </footer>
+</dialog>
+
+<!-- Modal de error -->
+<dialog class="c-modal c-modal--lg" id="m-error" aria-labelledby="m-error-title">
+  <header class="c-modal__header">
+    <h2 class="c-modal__title" id="m-error-title">El comando no se completó</h2>
+    <button class="c-btn c-btn--icon c-btn--tertiary c-btn--sm" aria-label="Cerrar" data-close>
+      <svg width="14" height="14"><use href="#i-x"/></svg>
+    </button>
+  </header>
+  <div class="c-modal__body">
+    <dl class="error-block">
+      <div>
+        <dt>Comando ejecutado</dt>
+        <dd><pre class="mono-block">podman machine start podman-talleres</pre></dd>
+      </div>
+      <div>
+        <dt>Código de salida</dt>
+        <dd><span class="exit-pill"><svg width="12" height="12"><use href="#i-x-circle"/></svg> exit 125</span></dd>
+      </div>
+      <div>
+        <dt>Salida estándar</dt>
+        <dd><pre class="mono-block">Starting machine "podman-talleres"
+Waiting for VM ...</pre></dd>
+      </div>
+      <div>
+        <dt>Salida de error</dt>
+        <dd><pre class="mono-block">Error: starting podman-talleres: VM "podman-talleres" failed to start: insufficient memory available
+        requested: 2048 MiB
+        available: 1142 MiB
+        host total: 16384 MiB</pre></dd>
+      </div>
+    </dl>
+  </div>
+  <footer class="c-modal__footer">
+    <button class="c-btn c-btn--secondary" id="btn-copy-error">
+      <svg width="14" height="14"><use href="#i-copy"/></svg> Copiar diagnóstico
+    </button>
+    <button class="c-btn c-btn--primary" data-close>Cerrar</button>
+  </footer>
+</dialog>
+
+<!-- Toast container -->
+<div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+<script>
+// ===========================================================================
+// TABS
+// ===========================================================================
+const tabs   = document.querySelectorAll('[role="tab"]');
+const panels = document.querySelectorAll('.tab-panel');
+function activateTab(name) {
+  tabs.forEach(t => {
+    const isActive = t.dataset.tab === name;
+    t.classList.toggle('is-active', isActive);
+    t.setAttribute('aria-selected', String(isActive));
+    t.tabIndex = isActive ? 0 : -1;
+  });
+  panels.forEach(p => {
+    p.classList.toggle('is-active', p.id === 'panel-' + name);
+  });
+}
+tabs.forEach(t => {
+  t.addEventListener('click', () => activateTab(t.dataset.tab));
+  t.addEventListener('keydown', (e) => {
+    const arr = Array.from(tabs);
+    const i = arr.indexOf(t);
+    if (e.key === 'ArrowRight') { e.preventDefault(); arr[(i+1) % arr.length].focus(); arr[(i+1) % arr.length].click(); }
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); arr[(i-1+arr.length) % arr.length].focus(); arr[(i-1+arr.length) % arr.length].click(); }
+  });
+});
+
+// ===========================================================================
+// MODALES
+// ===========================================================================
+document.querySelectorAll('[data-modal]').forEach(el => {
+  el.addEventListener('click', (e) => {
+    e.preventDefault();
+    const id = el.getAttribute('data-modal');
+    const dlg = document.getElementById(id);
+    if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+  });
+});
+document.querySelectorAll('dialog [data-close]').forEach(btn => {
+  btn.addEventListener('click', () => btn.closest('dialog').close());
+});
+// Click backdrop closes
+document.querySelectorAll('dialog').forEach(dlg => {
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg) dlg.close();
+  });
+});
+
+// ===========================================================================
+// DIAGNÓSTICO — toggle detalle
+// ===========================================================================
+document.querySelectorAll('.diag-toggle').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const item = btn.closest('.diag-item');
+    const open = item.classList.toggle('is-open');
+    btn.setAttribute('aria-expanded', String(open));
+    btn.setAttribute('aria-label', open ? 'Ocultar detalle' : 'Ver detalle');
+  });
+});
+
+// ===========================================================================
+// WIZARD
+// ===========================================================================
+let wizStep = 1;
+function setStep(n) {
+  wizStep = n;
+  document.querySelectorAll('[data-wizard-step]').forEach(p => {
+    p.hidden = Number(p.dataset.wizardStep) !== n;
+  });
+  document.querySelectorAll('#wizard-stepper .c-stepper__step').forEach(s => {
+    const sn = Number(s.dataset.step);
+    s.classList.toggle('is-current', sn === n);
+    s.classList.toggle('is-done',   sn < n);
+    s.setAttribute('aria-current', sn === n ? 'step' : 'false');
+  });
+  // refresh summary if going to 3
+  if (n === 3) {
+    const tpl = document.querySelector('.c-radio-card.is-selected')?.querySelector('.c-radio-card__title')?.textContent || '';
+    document.getElementById('summary-template').textContent = tpl;
+  }
+}
+document.querySelectorAll('[data-wizard-next]').forEach(b => b.addEventListener('click', () => setStep(Math.min(3, wizStep+1))));
+document.querySelectorAll('[data-wizard-back]').forEach(b => b.addEventListener('click', () => setStep(Math.max(1, wizStep-1))));
+
+// Radio cards
+document.querySelectorAll('.c-radio-card').forEach(card => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('.c-radio-card').forEach(c => {
+      c.classList.remove('is-selected');
+      c.setAttribute('aria-checked', 'false');
+    });
+    card.classList.add('is-selected');
+    card.setAttribute('aria-checked', 'true');
+  });
+});
+
+// Project name validation + path preview
+const nameInput = document.getElementById('proj-name');
+const folderInput = document.getElementById('proj-folder');
+const previewFinal = document.getElementById('preview-final');
+function validateName() {
+  const v = nameInput.value;
+  const ok = /^[a-zA-Z0-9_-]+$/.test(v) && v.length > 0;
+  nameInput.setAttribute('aria-invalid', String(!ok));
+  // hint vs error
+  let hint = nameInput.parentElement.querySelector('.c-field__hint');
+  let err = nameInput.parentElement.querySelector('.c-field__error');
+  if (!ok && v.length > 0) {
+    if (!err) {
+      err = document.createElement('p');
+      err.className = 'c-field__error';
+      err.id = 'proj-name-err';
+      err.innerHTML = '<svg width="12" height="12"><use href="#i-alert-triangle"/></svg> Usa solo letras (a-z), números, guiones (-) y guiones bajos (_).';
+      nameInput.parentElement.appendChild(err);
+    }
+    hint && (hint.style.display = 'none');
+  } else {
+    if (err) err.remove();
+    hint && (hint.style.display = '');
+  }
+  previewFinal.textContent = (folderInput.value || '') + '\\' + (v || '<nombre>');
+}
+nameInput.addEventListener('input', validateName);
+
+// ===========================================================================
+// REFRESH BUTTON → toast
+// ===========================================================================
+function showToast(msg, kind='success', icon='i-check-circle') {
+  const stack = document.getElementById('toast-stack');
+  const t = document.createElement('div');
+  t.className = `c-toast c-toast--${kind}`;
+  t.setAttribute('role', kind === 'danger' ? 'alert' : 'status');
+  t.innerHTML = `<svg width="16" height="16"><use href="#${icon}"/></svg><span>${msg}</span>`;
+  stack.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateY(8px)'; t.style.transition = 'opacity 200ms, transform 200ms'; }, 2800);
+  setTimeout(() => t.remove(), 3100);
+}
+document.getElementById('btn-refresh').addEventListener('click', () => {
+  showToast('Datos actualizados.');
+});
+
+// ===========================================================================
+// LOGS — pause toggle
+// ===========================================================================
+const pauseBtn = document.getElementById('btn-pause-logs');
+const logsStatus = document.getElementById('logs-status');
+let logsPaused = false;
+pauseBtn?.addEventListener('click', () => {
+  logsPaused = !logsPaused;
+  pauseBtn.innerHTML = logsPaused
+    ? '<svg width="14" height="14"><use href="#i-play"/></svg> Reanudar'
+    : '<svg width="14" height="14"><use href="#i-pause"/></svg> Pausar';
+  logsStatus.classList.toggle('is-paused', logsPaused);
+  logsStatus.querySelector('span:last-child') &&
+    (logsStatus.lastChild.textContent = logsPaused ? ' Pausado' : ' Transmitiendo en vivo');
+  // simpler: rebuild
+  logsStatus.innerHTML = `<span class="dot"></span>${logsPaused ? 'Pausado' : 'Transmitiendo en vivo'}`;
+});
+document.getElementById('btn-clear-logs')?.addEventListener('click', () => {
+  document.getElementById('logs-stream').textContent = '';
+});
+
+// ===========================================================================
+// COPY ERROR
+// ===========================================================================
+document.getElementById('btn-copy-error')?.addEventListener('click', () => {
+  showToast('Copiado al portapapeles.', 'success', 'i-copy');
+});
+
+// ===========================================================================
+// POLLING readout
+// ===========================================================================
+let pollSec = 0;
+setInterval(() => {
+  pollSec = (pollSec + 1) % 6;
+  const el = document.querySelector('#polling .c-polling__label');
+  if (el) el.textContent = `Sincronizado hace ${pollSec} s`;
+}, 1000);
+</script>
+
+</body>
+</html>

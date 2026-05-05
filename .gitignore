@@ -1,0 +1,35 @@
+# Binarios y artefactos de Wails
+/build/bin/
+/build/windows/icon.ico
+/build/windows/info.json
+/build/darwin/
+*.exe
+*.dll
+*.syso
+
+# Bindings auto-generados por Wails (se regeneran en cada `wails build`)
+/frontend/wailsjs/
+
+# Go
+/vendor/
+*.test
+*.out
+go.work
+go.work.sum
+
+# IDE / herramientas
+.vscode/
+.idea/
+.claude/
+
+# SO
+.DS_Store
+Thumbs.db
+
+# Empaquetado del design system: los .md ya están extraídos en design/.
+# Si vuelves a recibir un nuevo paquete, sobreescribe los .md a partir del
+# zip y haz commit; el zip en sí no se versiona.
+design/*.zip
+
+# Plantillas (si no quieres versionar los .zip pesados)
+# /templates/*.zip
