@@ -35,15 +35,17 @@ const minMemoryMB = 4096
 
 // Run ejecuta todos los chequeos en orden.
 func Run() []Result {
-	checks := []func() Result{
-		checkPodmanInPath,
-		checkWSL,
+	checks := []func() Result{checkPodmanInPath}
+	if runtime.GOOS == "windows" {
+		checks = append(checks, checkWSL)
+	}
+	checks = append(checks,
 		checkAtLeastOneMachine,
 		checkDefaultMachineMemory,
 		checkDefaultMachineRunning,
 		checkPodmanInfo,
 		checkWorkshopImage,
-	}
+	)
 	results := make([]Result, 0, len(checks))
 	for _, fn := range checks {
 		results = append(results, fn())

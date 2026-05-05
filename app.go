@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"sync"
 	"time"
 
@@ -41,6 +42,7 @@ func NewApp() *App {
 
 // SystemStatus es lo que el frontend recibe en cada poll.
 type SystemStatus struct {
+	Platform        string             `json:"platform"` // runtime.GOOS: windows, linux, darwin
 	PodmanInstalled bool               `json:"podmanInstalled"`
 	PodmanVersion   string             `json:"podmanVersion"`
 	WSL             podman.WSLInfo     `json:"wsl"`
@@ -104,7 +106,10 @@ func (a *App) emitStatus() {
 }
 
 func (a *App) buildStatus() SystemStatus {
-	status := SystemStatus{GeneratedAt: time.Now()}
+	status := SystemStatus{
+		Platform:    runtime.GOOS,
+		GeneratedAt: time.Now(),
+	}
 
 	if version, err := podman.Version(); err == nil {
 		status.PodmanInstalled = true
@@ -114,7 +119,11 @@ func (a *App) buildStatus() SystemStatus {
 		status.Errors = append(status.Errors, fmt.Sprintf("podman --version: %v", err))
 	}
 
-	status.WSL = podman.GatherWSLInfo()
+	// WSL solo aplica en Windows. En otras plataformas la card no se renderiza
+	// y este campo viaja como un struct con Available=false (cero value).
+	if runtime.GOOS == "windows" {
+		status.WSL = podman.GatherWSLInfo()
+	}
 
 	if mem, err := sysinfo.Memory(); err == nil {
 		status.Host = mem
