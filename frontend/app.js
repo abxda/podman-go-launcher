@@ -380,17 +380,42 @@
   function renderStatus(status) {
     const wsl = status.wsl || {};
     const host = status.host || {};
-    paintHost(host, status.hostError);
+    const isWindows = (status.platform || "").toLowerCase() === "windows";
+    applyPlatformChrome(status.platform || "", isWindows);
+    paintHost(host, status.hostError, status.platform);
     paintPodman(status);
-    paintWSL(wsl);
-    renderDistros(wsl.distros || []);
+    if (isWindows) {
+      paintWSL(wsl);
+      renderDistros(wsl.distros || []);
+    }
     renderMachines(status.machines || []);
     renderContainers(status.containers || []);
     renderErrors(status.errors || []);
     markPolled();
   }
 
-  function paintHost(host, hostError) {
+  // Oculta o muestra las cards específicas de WSL según la plataforma.
+  // En Linux/macOS desaparecen del DOM (display:none) en lugar de aparecer
+  // como "no disponible", y el subtítulo del header se ajusta.
+  function applyPlatformChrome(platform, isWindows) {
+    const wslCard = document.getElementById("card-wsl");
+    const distrosCard = document.getElementById("card-distros");
+    if (wslCard) wslCard.style.display = isWindows ? "" : "none";
+    if (distrosCard) distrosCard.style.display = isWindows ? "" : "none";
+
+    const sub = document.getElementById("app-subtitle");
+    if (sub && !sub.dataset.platformApplied) {
+      // Solo lo personalizamos una vez; deja que el i18n del HTML mantenga
+      // el default si por alguna razón falla la detección.
+      const base = "Taller INEGI · Contenedores con Podman";
+      if (!isWindows && platform) {
+        sub.textContent = base + " (modo " + platform + ")";
+        sub.dataset.platformApplied = "1";
+      }
+    }
+  }
+
+  function paintHost(host, hostError, platform) {
     const card = $("#card-host");
     if (!host.totalMB) {
       card.classList.remove("c-card--ok");
@@ -403,10 +428,12 @@
       $("#host-total").textContent = fmtMemoryMB(host.totalMB);
       $("#host-avail").textContent = fmtMemoryMB(host.availableMB);
     }
-    const platform =
-      (navigator.userAgentData && navigator.userAgentData.platform) ||
-      navigator.platform || "—";
-    $("#host-os").textContent = platform;
+    // Prefiere la plataforma reportada por Go (windows/linux/darwin); si no
+    // viene, cae al user-agent del WebView.
+    const display = platform
+      || (navigator.userAgentData && navigator.userAgentData.platform)
+      || navigator.platform || "—";
+    $("#host-os").textContent = display;
   }
 
   function paintPodman(status) {
