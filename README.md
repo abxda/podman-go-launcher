@@ -87,48 +87,232 @@ Ningún comando se invoca a través de `cmd.exe /c` ni de un shell intermedio:
 todos pasan por `exec.Command` directamente, así que no hay cadena de
 intérpretes que pudiera mutar argumentos.
 
-## Cómo compilarlo
+## Compilar desde cero
 
-### Requisitos previos
+Esta sección detalla todo lo necesario para reproducir el `.exe` en una máquina
+limpia, paso por paso, con las versiones exactas que están probadas.
 
-| Herramienta | Versión mínima | Para qué                                         |
-|-------------|----------------|--------------------------------------------------|
-| Go          | 1.22           | compilar el backend                              |
-| Wails CLI   | v2.10+         | empaquetar el binario con WebView2               |
-| WebView2    | preinstalado   | runtime gráfico (en Windows 11 ya está)          |
+### Requisitos del sistema
 
-Instala Wails una sola vez:
+#### Windows (camino principal)
+
+| Componente            | Versión mínima | Versión probada     | Para qué                              |
+|-----------------------|----------------|---------------------|---------------------------------------|
+| Windows               | 10 22H2        | 11 (build 26200+)   | WebView2 preinstalado                 |
+| Go                    | 1.22           | **1.26.2**          | compila el backend                    |
+| Wails CLI             | v2.10          | **v2.12.0**         | empaqueta el `.exe` con WebView2      |
+| MinGW / gcc           | 9+             | **gcc 16.1.0 (MSYS2)** | requerido por cgo (Wails lo usa)   |
+| WebView2 Runtime      | "Evergreen"    | preinstalado en Win11 | renderizado del frontend            |
+| Git                   | cualquier      | 2.53                | clonar el repo                        |
+
+#### Linux (camino secundario, Ubuntu/Debian)
+
+| Componente                         | Versión mínima | Para qué                  |
+|------------------------------------|----------------|---------------------------|
+| Go                                 | 1.22           | compila el backend        |
+| Wails CLI                          | v2.10          | empaqueta el binario      |
+| `build-essential` + `pkg-config`   | —              | toolchain para cgo        |
+| `libwebkit2gtk-4.0-dev` *(o `4.1-dev` en Ubuntu 24.04+)* | — | runtime gráfico |
+| `libgtk-3-dev`                     | —              | window manager bridge     |
+
+### Paso a paso (Windows)
+
+#### 1. Instalar Go
+
+```powershell
+winget install --id GoLang.Go --accept-package-agreements --accept-source-agreements
+```
+
+Verificar (en una **PowerShell nueva**, para que el PATH se refresque):
+
+```powershell
+go version
+# Debe imprimir: go version go1.22.x windows/amd64 (o más reciente)
+```
+
+#### 2. Instalar MinGW (gcc) — **requerido por cgo**
+
+Wails compila con `CGO_ENABLED=1` para enlazar la WebView2. Sin gcc en PATH
+verás:
+
+```
+exec: "gcc": executable file not found in %PATH%
+```
+
+Opción recomendada: **MSYS2**.
+
+```powershell
+winget install --id MSYS2.MSYS2 --accept-package-agreements --accept-source-agreements
+```
+
+Después abre **"MSYS2 MINGW64"** desde el menú de inicio y corre:
 
 ```bash
+pacman -S --needed mingw-w64-x86_64-toolchain
+```
+
+(Acepta los defaults presionando Enter; bajan ~250 MB.)
+
+Luego agrega `C:\msys64\mingw64\bin` al **PATH del sistema** (Variables de
+entorno del usuario → `Path` → Editar → Nuevo). Cierra y abre PowerShell.
+
+Verificar:
+
+```powershell
+gcc --version
+# gcc.exe (Rev2, Built by MSYS2 project) 16.1.0   o equivalente
+```
+
+#### 3. Instalar Wails CLI
+
+```powershell
 go install github.com/wailsapp/wails/v2/cmd/wails@latest
 ```
 
-### Build
+Esto instala `wails.exe` en `%USERPROFILE%\go\bin\`. Asegúrate de tener
+**`%USERPROFILE%\go\bin` en el PATH del usuario** (Go normalmente lo agrega
+solo, si no, agrégalo manualmente).
 
-**Windows**: doble clic en `build.bat` o desde una terminal:
+Verificar:
 
-```bat
-build.bat
+```powershell
+wails version
+# v2.12.0  (o más reciente; cualquier 2.10+ funciona)
 ```
 
-Salida: `build\bin\podman-launcher.exe`.
+Wails trae auto-diagnóstico:
 
-**Linux**:
+```powershell
+wails doctor
+```
+
+Debe reportar: Go ✓, gcc ✓, WebView2 ✓, npm n/a (no usamos npm).
+
+#### 4. WebView2 Runtime
+
+Windows 11 lo trae preinstalado. Windows 10 22H2 también. Si `wails doctor`
+reporta que falta:
+
+> https://developer.microsoft.com/microsoft-edge/webview2/
+
+Descarga **"Evergreen Bootstrapper"** (~2 MB) e instala.
+
+#### 5. Clonar el repositorio
+
+```powershell
+cd C:\
+git clone https://github.com/abxda/podman-go-launcher.git
+cd podman-go-launcher
+```
+
+#### 6. Descargar dependencias de Go
+
+```powershell
+go mod download
+go mod verify
+```
+
+Baja ~30 paquetes a `%USERPROFILE%\go\pkg\mod`. ~30 segundos la primera vez,
+instantáneo después (cache).
+
+#### 7. Compilar
+
+```powershell
+.\build.bat
+```
+
+Equivalente directo:
+
+```powershell
+wails build -platform windows/amd64 -clean -trimpath
+```
+
+Salida exitosa termina con:
+
+```
+Built 'C:\podman-go-launcher\build\bin\podman-launcher.exe' in 8.256s.
+```
+
+El `.exe` pesa **~12 MB**. La carpeta `templates/` se copia automáticamente al
+lado del binario para el wizard de "Crear proyecto".
+
+### Paso a paso (Linux Ubuntu 22.04)
 
 ```bash
+# Paso 1: toolchain del sistema
+sudo apt update
+sudo apt install -y \
+  build-essential pkg-config git \
+  libwebkit2gtk-4.0-dev libgtk-3-dev
+
+# Paso 2: Go (si no lo tienes)
+sudo apt install -y golang-go   # o instala desde https://go.dev/dl/
+
+# Paso 3: Wails CLI
+go install github.com/wailsapp/wails/v2/cmd/wails@latest
+export PATH="$HOME/go/bin:$PATH"   # agrégalo a ~/.bashrc / ~/.zshrc
+
+# Paso 4: clonar y compilar
+git clone https://github.com/abxda/podman-go-launcher.git
+cd podman-go-launcher
 ./build.sh
+# → build/bin/podman-launcher
 ```
 
-Salida: `build/bin/podman-launcher`.
+### Verificación de salud del código
 
-### Desarrollo (hot reload)
+Después de cualquier cambio, antes de un commit/push:
 
 ```bash
+gofmt -l .                 # vacío = OK (sin diferencias de formato)
+go vet ./...               # vacío = OK (sin issues estáticos)
+go run ./cmd/probe         # smoke test del backend, no requiere GUI
+```
+
+`./cmd/probe` imprime memoria del host y `wsl --status` decodificado a UTF-8 —
+útil para validar el decoder UTF-16 sin abrir la app.
+
+### Hot reload (desarrollo)
+
+```powershell
 wails dev
 ```
 
-Esto abre la app en una ventana nativa pero la deja conectada al runtime de
-Wails para recargar el frontend al guardar.
+Compila y abre la app conectada al watcher de Wails. Editar `frontend/*.html`,
+`*.css`, `*.js` recarga la ventana. Cambios en Go requieren matar y reabrir
+`wails dev`.
+
+### Troubleshooting
+
+| Síntoma | Causa | Solución |
+|---------|-------|----------|
+| `exec: "gcc": executable file not found in %PATH%` | MinGW no instalado o no en PATH | Paso 2. Verifica con `gcc --version` desde una **PowerShell nueva** |
+| `wails: command not found` (o `not recognized as cmdlet`) | `%USERPROFILE%\go\bin` no en PATH | Variables de entorno → User PATH → agregar; reabrir PowerShell |
+| `open ...\wails.json: el sistema no puede encontrar el archivo` | Corriendo `wails build` desde subdirectorio | `cd` a la raíz del repo (donde vive `wails.json`) |
+| `unlinkat ...\build\bin: el proceso no tiene acceso al archivo` | Defender o una instancia del `.exe` lo bloquea | Cierra cualquier `podman-launcher.exe` corriendo; reintenta sin `-clean` |
+| `Warning: go.mod is using Wails 'X' but the CLI is 'Y'` | Versión del módulo distinta a la del CLI | `go get github.com/wailsapp/wails/v2@vY.Y.Y` y `go mod tidy` |
+| El `.exe` abre pero la ventana se queda en blanco | Falta WebView2 Runtime | Instala el "Evergreen Bootstrapper" de Microsoft |
+| Acentos rotos en la UI mostrando salida de `wsl` (`Distribuci�n`) | El binario no incluye el decoder UTF-16 | Verifica que [`podman/encoding.go`](podman/encoding.go) está presente y recompila |
+| `Not found: time.Time` durante `wails build` | Generador TS de Wails no mapea `time.Time` | Benigno. El campo se serializa como string ISO en JSON; el frontend lo consume sin tipar |
+| `pacman: command not found` después de instalar MSYS2 | Estás en CMD/PowerShell, no en MSYS2 MINGW64 | Abre la consola "MSYS2 MINGW64" desde el menú de inicio para `pacman` |
+| Linux: `pkg-config: webkit2gtk-4.0 not found` (Ubuntu 24.04+) | El paquete cambió a `webkit2gtk-4.1` | `sudo apt install libwebkit2gtk-4.1-dev` y recompila |
+| `go: go.mod requires go >= 1.22` | Tu Go es < 1.22 | Actualiza desde https://go.dev/dl/ |
+
+### Versiones congeladas (probadas en CI manual)
+
+Este repo se compila limpio con esta combinación específica:
+
+```
+Windows 11 Enterprise build 26200
+go 1.26.2 windows/amd64
+wails CLI 2.12.0
+gcc 16.1.0 (MSYS2 mingw-w64-x86_64-toolchain)
+WebView2 Runtime: Evergreen (preinstalado)
+```
+
+Resultado: `build/bin/podman-launcher.exe` de ~12 MB en ~5 s tras la primera
+compilación (con módulos cacheados). La primera build (con descarga de deps)
+toma ~30 s.
 
 ## Cómo agregar nuevas plantillas a `templates/`
 
