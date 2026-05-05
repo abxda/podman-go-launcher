@@ -580,6 +580,87 @@ button { font: inherit; }
 }
 .c-modal--warning .c-modal__warning-final { color: var(--warning); }
 
+/*
+ * TODO design: components.md no define c-modal__lede (subtítulo de modal),
+ * .c-modal__list--info (listado informativo no destructivo) ni el componente
+ * de toggle (.c-toggle). Se añaden aquí siguiendo el lenguaje de tokens.
+ * Promover al catálogo cuando se confirme convención.
+ */
+.c-modal__lede {
+  margin: 0 0 var(--space-4);
+  font: 400 var(--text-base)/1.5 var(--font-sans);
+  color: var(--text-secondary);
+}
+
+.c-modal__list--info {
+  margin-top: var(--space-2);
+  padding-left: var(--space-5);
+  font: 400 var(--text-sm)/1.55 var(--font-sans);
+  color: var(--text-secondary);
+}
+.c-modal__list--info li { list-style: disc; padding: 2px 0; }
+.c-modal__list--info li::marker { color: var(--text-muted); }
+.c-modal__list--info code {
+  font: 400 var(--text-xs) var(--font-mono);
+  background: var(--surface-2);
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.c-toggle-row {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.c-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+.c-toggle input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 36px;
+  height: 20px;
+  margin: 2px 0 0;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  position: relative;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease);
+}
+.c-toggle input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--duration-fast) var(--ease);
+}
+.c-toggle input[type="checkbox"]:checked { background: var(--primary); }
+.c-toggle input[type="checkbox"]:checked::before { transform: translateX(16px); }
+.c-toggle input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.c-toggle__label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: 500 var(--text-base)/1.3 var(--font-sans);
+  color: var(--text-primary);
+}
+.c-toggle__hint {
+  font: 400 var(--text-xs)/1.4 var(--font-sans);
+  color: var(--text-muted);
+}
+
 .c-modal__header {
   display: flex;
   align-items: center;

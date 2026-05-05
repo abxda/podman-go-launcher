@@ -87,6 +87,77 @@ Ningún comando se invoca a través de `cmd.exe /c` ni de un shell intermedio:
 todos pasan por `exec.Command` directamente, así que no hay cadena de
 intérpretes que pudiera mutar argumentos.
 
+## Recrear máquina sin perder imágenes
+
+### Conceptos básicos antes de empezar
+
+Antes de "recrear" tu máquina Podman, conviene saber qué es cada cosa.
+Mucha gente confunde **máquina**, **imagen** y **container** — son cosas
+distintas y entender la diferencia evita perder trabajo.
+
+| Concepto              | Qué es                                                                          | Quién lo crea                                       | Dónde vive                                               |
+|-----------------------|---------------------------------------------------------------------------------|-----------------------------------------------------|----------------------------------------------------------|
+| **Máquina Podman**    | Una mini-Linux dentro de WSL2. Es donde Podman vive. Sin ella nada funciona.    | Podman, al hacer `podman machine init`              | Una sola por equipo (`podman-machine-default`). Adentro tiene CPU y RAM asignadas. |
+| **Imagen del taller** | Debian Bookworm con Python, R, fastembed, etc. preconfigurado. La "receta".     | El instructor (con `podman build`), distribuida `.tar` | **Dentro** de la máquina Podman, después de `podman load`. |
+| **Container**         | Un proceso vivo de la imagen. El "horneado". VS Code lo crea.                   | VS Code al hacer "Reopen in Container"              | Dentro de la máquina Podman, mientras corre.              |
+
+#### Analogía corta
+
+> La **máquina Podman** es la **cocina**. La **imagen del taller** es la
+> **receta + los ingredientes ya medidos**. El **container** es el **platillo
+> cocinado**. Si recreas la cocina (cambias el horno por uno más grande), te
+> quedas sin la receta y sin los ingredientes — se fueron con la cocina vieja.
+
+### El problema y cómo lo evitamos
+
+Cuando subes la memoria de la máquina con el botón **Recrear**, por debajo
+ocurre `stop → rm -f → init → start`. Eso destruye la VM entera, así que
+las imágenes que vivían dentro (incluida la del taller, ~1.8 GB) se pierden
+y VS Code falla con `image not known` cuando intentes "Reopen in Container".
+
+Para evitarlo, el modal de **Recrear** trae un toggle:
+
+> ☑ **Preservar imágenes locales antes de recrear** (~1 min por GB extra)
+
+Cuando está activado:
+
+1. **Pre-flight de disco**: verifica que tu unidad temporal tenga `2 ×` el
+   tamaño estimado libre. Si no, aborta antes de tocar la máquina.
+2. **`backup_images`**: ejecuta `podman save -o <tmp>.tar <imagenes...>`
+   contra la VM antigua, escribiendo el tar al filesystem **del host** (no
+   adentro de la VM, que es lo que se va a borrar).
+3. La secuencia normal `stop → rm → init → start` corre como siempre.
+4. **`restore_images`**: ejecuta `podman load -i <tmp>.tar` contra la VM
+   nueva, repoblando el image store. El tar se borra al terminar.
+
+Heurística de qué se preserva por default: cualquier imagen cuyo nombre
+**no** empiece por un registry público canónico (`docker.io/`, `quay.io/`,
+`gcr.io/`, `mcr.microsoft.com/`, `ghcr.io/`, `registry.k8s.io/`). Esto cubre
+imágenes locales (`localhost/...`), construidas por el alumno, y de
+registries privados — que son las caras de re-obtener.
+
+Debajo del toggle ves la lista exacta de imágenes que se van a preservar
+con su tamaño individual y total estimado. Es transparencia, no decisión:
+no hay checkbox por imagen.
+
+### Si algo sale mal
+
+Si `init` o `start` fallan después del backup, el tar **se queda en disco**
+y el mensaje de error te dice exactamente cómo recuperar tus imágenes:
+
+```
+La nueva máquina no pudo arrancar. Tus imágenes están respaldadas en:
+
+  C:\Users\<tu-usuario>\AppData\Local\Temp\podman-launcher-backup-1709234567.tar
+
+Para restaurarlas a una máquina funcional:
+
+  podman load -i "C:\Users\<tu-usuario>\AppData\Local\Temp\podman-launcher-backup-1709234567.tar"
+```
+
+Copia ese comando, abre PowerShell, pégalo cuando tengas una VM Podman
+funcionando. Tus imágenes vuelven.
+
 ## Compilar desde cero
 
 Esta sección detalla todo lo necesario para reproducir el `.exe` en una máquina

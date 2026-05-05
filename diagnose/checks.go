@@ -61,7 +61,11 @@ func Fix(id string) podman.CommandResult {
 	case "machine.exists":
 		return podman.InitMachine("", minMemoryMB, 4)
 	case "machine.memory":
-		return podman.RecreateMachine("", minMemoryMB, 4, func(podman.RecreateStep) {})
+		// Fix automático: recrea la default con la memoria mínima del taller.
+		// preserveImages=nil porque el usuario que quiera preservación va por
+		// el modal de la pestaña Estado, donde la UI ofrece el toggle. Aquí
+		// preferimos un fix determinista y rápido.
+		return podman.RecreateMachine("", minMemoryMB, 4, nil, func(podman.RecreateStep) {})
 	}
 	return podman.CommandResult{
 		Command: "diagnose.fix:" + id,

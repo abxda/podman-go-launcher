@@ -128,10 +128,13 @@
     "modal.delete.container.confirm": "Eliminar container",
 
     "modal.recreate.title": "Recrear «{nombre}»",
+    "modal.recreate.step.backup_images": "Respaldando imágenes locales",
     "modal.recreate.step.stop": "Deteniendo máquina actual",
     "modal.recreate.step.rm": "Eliminando configuración previa",
     "modal.recreate.step.init": "Inicializando nueva máquina",
     "modal.recreate.step.start": "Iniciando máquina",
+    "modal.recreate.step.restore_images": "Restaurando imágenes en la nueva máquina",
+    "modal.recreate.step.preflight": "Verificando espacio en disco",
     "modal.recreate.success": "Máquina recreada correctamente.",
     "modal.recreate.failed": "No se pudo completar la recreación.",
     "modal.recreate.close": "Cerrar",
@@ -712,6 +715,7 @@
 
   function openRecreateModal(m) {
     recreateState.machine = m;
+    recreateState.preserveCandidates = [];
     $("#m-recreate-title").textContent = t("modal.recreate.title", { nombre: m.name });
     $("#m-recreate-target").textContent = "Máquina: " + m.name;
     $("#m-recreate-go").disabled = false;
@@ -720,7 +724,86 @@
     $("#m-recreate-log").classList.add("hidden");
     $("#m-recreate-steps").innerHTML = "";
     $("#m-recreate-log").innerHTML = "";
+
+    // Reset toggle UI a estado por default mientras se cargan imágenes.
+    const toggle = $("#m-recreate-preserve");
+    toggle.checked = true;
+    $("#m-recreate-preserve-est").textContent = "Calculando…";
+    $("#m-recreate-preserve-list").innerHTML = "";
+    $("#m-recreate-preserve-list").classList.add("hidden");
+    $("#m-recreate-preserve-empty").classList.add("hidden");
+
     openModal("m-recreate");
+    loadPreserveCandidates();
+  }
+
+  // Carga imágenes locales y filtra las que la heurística sugiere preservar.
+  // Resultado se guarda en recreateState.preserveCandidates y se refleja en UI.
+  async function loadPreserveCandidates() {
+    let images = [];
+    try {
+      images = await App().ListImages();
+    } catch (e) {
+      console.error("ListImages failed:", e);
+      $("#m-recreate-preserve-est").textContent = "No se pudieron listar las imágenes.";
+      return;
+    }
+    // Heurística: localhost/* o cualquier cosa fuera de los registries
+    // públicos canónicos.
+    const publicPrefixes = [
+      "docker.io/", "quay.io/", "gcr.io/",
+      "mcr.microsoft.com/", "ghcr.io/", "registry.k8s.io/",
+    ];
+    const candidates = (images || []).filter((img) => {
+      const name = img.fullName || "";
+      return !publicPrefixes.some((p) => name.startsWith(p));
+    });
+
+    // Dedup por ID para no contar el mismo blob dos veces (múltiples tags).
+    const seenIDs = new Set();
+    let totalBytes = 0;
+    for (const img of candidates) {
+      if (seenIDs.has(img.id)) continue;
+      seenIDs.add(img.id);
+      totalBytes += img.sizeBytes || 0;
+    }
+
+    recreateState.preserveCandidates = candidates;
+    renderPreserveSection(candidates, totalBytes);
+  }
+
+  function renderPreserveSection(candidates, totalBytes) {
+    const listEl = $("#m-recreate-preserve-list");
+    const emptyEl = $("#m-recreate-preserve-empty");
+    const estEl = $("#m-recreate-preserve-est");
+    const toggle = $("#m-recreate-preserve");
+
+    if (candidates.length === 0) {
+      listEl.classList.add("hidden");
+      emptyEl.classList.remove("hidden");
+      estEl.textContent = "0 imágenes detectadas.";
+      toggle.checked = false;
+      toggle.disabled = true;
+      return;
+    }
+
+    toggle.disabled = false;
+    emptyEl.classList.add("hidden");
+    listEl.classList.remove("hidden");
+    listEl.innerHTML = "";
+    for (const img of candidates) {
+      listEl.append(el("li", {},
+        el("code", {}, img.fullName),
+        "  " + fmtMemoryMB(img.sizeMB),
+      ));
+    }
+
+    const totalGB = totalBytes / (1024 * 1024 * 1024);
+    const minutesEst = Math.max(1, Math.round(totalGB)); // ~1 min por GB
+    estEl.textContent =
+      candidates.length + " imagen(es) · " +
+      fmtMemoryMB(Math.round(totalBytes / (1024 * 1024))) +
+      " · ~" + minutesEst + " min extra";
   }
   function cancelRecreateListeners() {
     if (recreateState.eventOff) recreateState.eventOff();
@@ -736,6 +819,13 @@
     recreateState.streamID = streamID;
     const goBtn = e.currentTarget;
 
+    // Lista de imágenes a preservar: si el toggle está activo, mandamos los
+    // fullNames de los candidates detectados; si no, vacío.
+    const preserveOn = $("#m-recreate-preserve").checked && !$("#m-recreate-preserve").disabled;
+    const preserveImages = preserveOn
+      ? (recreateState.preserveCandidates || []).map((img) => img.fullName)
+      : [];
+
     const stepsEl = $("#m-recreate-steps");
     const logEl = $("#m-recreate-log");
     stepsEl.classList.remove("hidden");
@@ -743,12 +833,21 @@
     stepsEl.innerHTML = "";
     logEl.innerHTML = "";
 
-    const steps = [
+    // Construye la lista de pasos a pintar en el stepper en vivo. Los pasos
+    // de backup/restore solo aparecen si el usuario optó por preservar.
+    const steps = [];
+    if (preserveImages.length > 0) {
+      steps.push({ key: "backup_images", label: t("modal.recreate.step.backup_images") });
+    }
+    steps.push(
       { key: "stop", label: t("modal.recreate.step.stop") },
       { key: "rm", label: t("modal.recreate.step.rm") },
       { key: "init", label: t("modal.recreate.step.init") },
       { key: "start", label: t("modal.recreate.step.start") },
-    ];
+    );
+    if (preserveImages.length > 0) {
+      steps.push({ key: "restore_images", label: t("modal.recreate.step.restore_images") });
+    }
     const stepNodes = {};
     for (const s of steps) {
       const node = el("li", {}, icon("circle-dot", { size: 14 }), el("span", {}, s.label));
@@ -787,12 +886,16 @@
     });
 
     await withLoading(goBtn, "Recreando máquina…", async () => {
-      const res = await App().RecreateMachine(m.name, memMB, cpus, streamID);
+      const res = await App().RecreateMachine(m.name, memMB, cpus, preserveImages, streamID);
       if (res.success) {
         appendLog(logEl, "ok", "✓ " + t("modal.recreate.success"));
         toast("success", t("modal.recreate.success"));
       } else {
         appendLog(logEl, "err", "✗ " + t("modal.recreate.failed"));
+        // El backend mete el path del tar y el comando de restore manual en
+        // res.error cuando hay backup. Lo pintamos completo para que el
+        // alumno pueda copiarlo.
+        if (res.error) appendLog(logEl, "err", res.error);
       }
     });
     await refreshNow();

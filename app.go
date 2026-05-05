@@ -184,14 +184,31 @@ func (a *App) RemoveMachine(name string) podman.CommandResult {
 	return podman.RemoveMachine(name)
 }
 
-// RecreateMachine ejecuta la secuencia stop → rm -f → init → start, emitiendo
-// un evento por cada paso para que el frontend pinte el log en vivo.
-// El identificador del stream lo elige el frontend para distinguir paneles.
-func (a *App) RecreateMachine(name string, memoryMB int, cpus int, streamID string) podman.CommandResult {
+// RecreateMachine ejecuta la secuencia (backup) → stop → rm → init → start
+// → (restore), emitiendo un evento por cada paso para que el frontend pinte
+// el log en vivo. El identificador del stream lo elige el frontend para
+// distinguir paneles.
+//
+// `preserveImages` es la lista de referencias `repo:tag` a respaldar antes
+// del rm y restaurar después del start. Si está vacía o nil, el flujo es
+// idéntico al original (sin backup/restore).
+func (a *App) RecreateMachine(name string, memoryMB int, cpus int, preserveImages []string, streamID string) podman.CommandResult {
 	emit := func(step podman.RecreateStep) {
 		wailsruntime.EventsEmit(a.ctx, "machine:recreate:"+streamID, step)
 	}
-	return podman.RecreateMachine(name, memoryMB, cpus, emit)
+	return podman.RecreateMachine(name, memoryMB, cpus, preserveImages, emit)
+}
+
+// ListImages expone `podman images --format=json` parseado al frontend.
+// Lo usa el modal de "Recrear" para mostrar qué se va a preservar.
+func (a *App) ListImages() ([]podman.ImageRef, error) {
+	return podman.ListImages()
+}
+
+// ShouldPreserveByDefault expone la heurística al frontend para que la lógica
+// de auto-selección viva en un solo lugar.
+func (a *App) ShouldPreserveByDefault(fullName string) bool {
+	return podman.ShouldPreserveByDefault(fullName)
 }
 
 // StopContainer detiene un container por id o nombre.
