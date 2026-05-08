@@ -87,6 +87,59 @@ Ningún comando se invoca a través de `cmd.exe /c` ni de un shell intermedio:
 todos pasan por `exec.Command` directamente, así que no hay cadena de
 intérpretes que pudiera mutar argumentos.
 
+## Pestaña Revivir — recovery automatizado
+
+Cuando un alumno encuentra cualquiera de estos errores el día del taller:
+
+```
+Cannot connect to Podman socket: ... dial tcp 127.0.0.1:50773: connectex: ...
+podman machine list --format=json: Error: hyperv machines require admin authority
+[ERROR] Falla la carga. Revisa espacio en disco y que la maquina Podman este iniciada.
+```
+
+…la causa-raíz típica es que Podman se quedó atorado usando el provider
+**Hyper-V** (que requiere admin) o que la máquina simplemente no existe /
+está parada después de una actualización del sistema.
+
+La pestaña **Revivir** automatiza la recuperación con un solo botón:
+
+| Paso | Qué hace                                                                                 |
+|------|------------------------------------------------------------------------------------------|
+| 1    | Escribe `provider = "wsl"` en `%APPDATA%\containers\containers.conf` (preserva otras settings). |
+| 2    | Si no hay máquina, la crea con 4 GB y 4 CPUs.                                             |
+| 3    | Si la máquina está parada, la arranca.                                                    |
+| 4    | Si el alumno provee la ruta a un `.tar` (típicamente la imagen del taller), la carga con `podman load`. |
+
+El log que se muestra en pantalla es **informativo por diseño**: cada paso
+expone el comando exacto que se ejecutó, su exit code, stdout y stderr,
+duración. Hay un botón "Copiar log completo" que mete todo en formato
+plano al portapapeles para que el alumno lo pegue en Teams/WhatsApp con su
+instructor.
+
+### Cuándo usar Revivir vs. Recrear
+
+| Síntoma                                                       | Pestaña a usar       |
+|---------------------------------------------------------------|----------------------|
+| "La máquina tiene poca memoria"                               | Estado → **Recrear** |
+| "VS Code dice image not known" pero Podman responde           | Estado → recargar `paso3.bat` |
+| "podman machine list" requiere admin / tiene Hyper-V          | **Revivir**          |
+| "Cannot connect to Podman socket"                             | **Revivir**          |
+| Cualquier estado raro post-actualización de Windows           | **Revivir**          |
+
+Si no estás seguro: prueba **Revivir** primero, no es destructivo (no borra
+imágenes, no borra máquinas existentes — solo crea / arranca lo que falta).
+
+### Probarlo desde CLI sin GUI
+
+Un agente headless o el instructor puede usar el probe equivalente:
+
+```bash
+go run ./cmd/probe-revive -tar=C:\Taller\imagenes\taller-vibe-coding.tar
+```
+
+Imprime los 4 pasos por stdout con su detalle. Útil para CI / validación
+en Linux desde una tubería.
+
 ## Recrear máquina sin perder imágenes
 
 ### Conceptos básicos antes de empezar

@@ -18,6 +18,20 @@
     "tab.estado": "Estado",
     "tab.crear": "Crear proyecto",
     "tab.diagnostico": "Diagnóstico",
+    "tab.revivir": "Revivir",
+
+    "revive.title": "Revivir entorno",
+    "revive.cta": "Revivir entorno completo",
+    "revive.copy.log": "Copiar log completo",
+    "revive.copy.done": "Log copiado al portapapeles",
+    "revive.rerun": "Volver a ejecutar",
+    "revive.tar.label": "Imagen del taller (.tar) — opcional",
+    "revive.tar.placeholder": "C:\\Taller\\imagenes\\taller-vibe-coding.tar",
+    "revive.tar.browse": "Examinar…",
+    "revive.summary.ok": "Entorno revivido correctamente.",
+    "revive.summary.fail": "El proceso falló. Revisa el detalle del paso marcado en rojo y cópialo al instructor.",
+    "revive.providerNow.unknown": "(no se pudo leer containers.conf)",
+    "revive.providerNow.format": "Provider actual: {p}",
 
     "estado.title": "Estado del entorno",
     "estado.subtitle": "Se actualiza automáticamente cada 5 segundos.",
@@ -197,6 +211,8 @@
     "chevron-down": '<polyline points="6 9 12 15 18 9"/>',
     "copy": '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
     "x": '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    "heart-pulse": '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>',
+    "minus-circle": '<circle cx="12" cy="12" r="10"/><line x1="8" y1="12" x2="16" y2="12"/>',
   };
 
   function icon(name, opts) {
@@ -296,6 +312,7 @@
     setTab("tab-estado", "activity", t("tab.estado"));
     setTab("tab-proyecto", "plus-square", t("tab.crear"));
     setTab("tab-diagnostico", "stethoscope", t("tab.diagnostico"));
+    setTab("tab-revivir", "heart-pulse", t("tab.revivir"));
     // App brand
     $("#app-title").textContent = t("app.title");
     $("#app-subtitle").textContent = t("app.subtitle");
@@ -1267,6 +1284,186 @@
   });
 
   // ===========================================================================
+  // Pestaña Revivir
+  // ===========================================================================
+  const STEP_ICONS = {
+    pending: "circle-dot",
+    running: "loader-2",
+    ok: "check-circle-2",
+    failed: "x-circle",
+    skipped: "minus-circle",
+  };
+
+  let reviveState = { streamID: null, eventOff: null, doneOff: null, steps: [] };
+
+  // Pinta el estado actual del provider justo abajo del CTA, para que el
+  // alumno vea ANTES de revivir qué tenía y DESPUÉS sepa que cambió.
+  async function refreshReviveProviderInfo() {
+    const span = document.getElementById("revive-provider-now");
+    const cfgPath = document.getElementById("revive-config-path");
+    if (!span) return;
+    try {
+      const cfg = await App().DetectProviderConfig();
+      if (cfgPath && cfg.configPath) cfgPath.textContent = cfg.configPath;
+      const p = (cfg.provider || "(no definido)").trim();
+      span.textContent = t("revive.providerNow.format", { p });
+    } catch (e) {
+      span.textContent = t("revive.providerNow.unknown");
+    }
+  }
+
+  // Examinar archivo .tar.
+  document.getElementById("revive-tar-pick").addEventListener("click", async () => {
+    try {
+      const path = await App().PickFile("Selecciona el .tar de la imagen del taller", ["*.tar"]);
+      if (path) {
+        document.getElementById("revive-tar").value = path;
+      }
+    } catch (e) { /* canceló */ }
+  });
+
+  // Click en "Revivir entorno completo".
+  document.getElementById("revive-go").addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget;
+    const tarPath = document.getElementById("revive-tar").value.trim();
+
+    // Reset UI
+    const resultsEl = document.getElementById("revive-results");
+    const stepsEl = document.getElementById("revive-steps");
+    const summaryEl = document.getElementById("revive-summary");
+    resultsEl.classList.remove("hidden");
+    stepsEl.innerHTML = "";
+    summaryEl.classList.add("hidden");
+    summaryEl.className = "c-revive__summary hidden";
+    summaryEl.textContent = "";
+    reviveState.steps = [];
+
+    const streamID = "revive-" + Date.now();
+    reviveState.streamID = streamID;
+
+    // Pinta los 4 placeholders en estado pending para que el alumno vea
+    // qué viene antes de que cualquiera empiece a correr.
+    const plan = [
+      { step: "provider", title: "Forzar provider WSL en containers.conf" },
+      { step: "init", title: "Crear máquina Podman si no existe" },
+      { step: "start", title: "Arrancar máquina" },
+      { step: "load_image", title: "Cargar imagen del taller" },
+    ];
+    for (const p of plan) {
+      stepsEl.append(renderReviveStep({
+        step: p.step, title: p.title, status: "pending", message: "Pendiente",
+      }));
+    }
+
+    // Listener de eventos del backend. Por cada Step entrante,
+    // actualizamos el placeholder correspondiente.
+    if (reviveState.eventOff) reviveState.eventOff();
+    reviveState.eventOff = Runtime().EventsOn("revive:" + streamID, (step) => {
+      reviveState.steps.push(step);
+      upsertReviveStep(step);
+    });
+    if (reviveState.doneOff) reviveState.doneOff();
+    reviveState.doneOff = Runtime().EventsOn("revive:" + streamID + ":done", (result) => {
+      summaryEl.classList.remove("hidden");
+      if (result.success) {
+        summaryEl.className = "c-revive__summary c-revive__summary--ok";
+        summaryEl.textContent = "✓ " + (result.summary || t("revive.summary.ok"));
+        toast("success", t("revive.summary.ok"));
+      } else {
+        summaryEl.className = "c-revive__summary c-revive__summary--fail";
+        summaryEl.textContent = "✗ " + (result.summary || t("revive.summary.fail"));
+      }
+      // Refresca el indicador de provider y el polling de Estado, ya que
+      // muy probablemente el entorno cambió.
+      refreshReviveProviderInfo();
+      refreshNow();
+    });
+
+    await withLoading(btn, "Reviviendo…", async () => {
+      await App().Revive(
+        { machineName: "", memoryMB: 4096, cpus: 4, imageTar: tarPath },
+        streamID,
+      );
+    });
+  });
+
+  // upsertReviveStep busca el placeholder por step.step y lo reemplaza con
+  // el nuevo render (lo que cambia es status/message/detail/duration).
+  function upsertReviveStep(step) {
+    const stepsEl = document.getElementById("revive-steps");
+    const existing = stepsEl.querySelector('[data-revive-step="' + step.step + '"]');
+    const node = renderReviveStep(step);
+    if (existing) {
+      existing.replaceWith(node);
+    } else {
+      stepsEl.append(node);
+    }
+  }
+
+  function renderReviveStep(step) {
+    const status = step.status || "pending";
+    const li = el("li", {
+      class: "c-revive__step c-revive__step--" + status,
+      dataset: { reviveStep: step.step },
+    });
+    const head = el("header", { class: "c-revive__step-head" },
+      el("span", { class: "c-revive__step-icon" },
+        icon(STEP_ICONS[status] || "circle-dot", { size: 14 })),
+      el("span", { class: "c-revive__step-title" }, step.title || step.step),
+      step.duration
+        ? el("span", { class: "c-revive__step-duration" }, step.duration)
+        : el("span", { class: "c-revive__step-duration" }),
+    );
+    li.append(head);
+    if (step.message) {
+      li.append(el("p", { class: "c-revive__step-message" }, step.message));
+    }
+    if (step.detail) {
+      li.append(el("pre", { class: "c-revive__step-detail" }, step.detail));
+    }
+    return li;
+  }
+
+  // Botón "Copiar log completo" — concatena todos los steps en texto plano
+  // listo para Teams/Slack.
+  document.getElementById("revive-copy-log").addEventListener("click", async () => {
+    const lines = [];
+    lines.push("=== Log de Revivir entorno ===");
+    lines.push("Generado: " + new Date().toLocaleString("es-MX"));
+    lines.push("");
+    for (const s of reviveState.steps) {
+      const symbol = (
+        s.status === "ok" ? "✓" :
+        s.status === "failed" ? "✗" :
+        s.status === "skipped" ? "⊘" :
+        s.status === "running" ? "…" : "○"
+      );
+      lines.push(symbol + " [" + s.step + "] " + (s.title || ""));
+      if (s.message) lines.push("    " + s.message);
+      if (s.duration) lines.push("    Tomó: " + s.duration);
+      if (s.detail) {
+        lines.push("    -- detalle --");
+        for (const dl of String(s.detail).split("\n")) {
+          lines.push("    " + dl);
+        }
+      }
+      lines.push("");
+    }
+    const text = lines.join("\n");
+    try {
+      await App().CopyToClipboard(text);
+      toast("success", t("revive.copy.done"));
+    } catch (e) {
+      toast("danger", "No se pudo copiar al portapapeles");
+    }
+  });
+
+  // Botón "Volver a ejecutar" — atajo: vuelve a hacer click en revive-go.
+  document.getElementById("revive-rerun").addEventListener("click", () => {
+    document.getElementById("revive-go").click();
+  });
+
+  // ===========================================================================
   // Refresh + polling indicator
   // ===========================================================================
   $("#btn-refresh").addEventListener("click", async (e) => {
@@ -1324,6 +1521,7 @@
     paintStaticStrings();
     Runtime().EventsOn("status:update", renderStatus);
     loadTemplates();
+    refreshReviveProviderInfo();
     refreshNow();
   }
 

@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/taller-iacoding/podman-launcher/diagnose"
 	"github.com/taller-iacoding/podman-launcher/podman"
 	"github.com/taller-iacoding/podman-launcher/projects"
+	"github.com/taller-iacoding/podman-launcher/revive"
 	"github.com/taller-iacoding/podman-launcher/sysinfo"
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -294,4 +296,48 @@ func (a *App) CreateProject(templateID, destDir, projectName string) projects.Cr
 // embebido sin permisos especiales en WebView2 antiguo, así que pasamos por Go).
 func (a *App) CopyToClipboard(text string) {
 	wailsruntime.ClipboardSetText(a.ctx, text)
+}
+
+// ----------------------------------------------------------------------------
+// Pestaña Revivir: recovery automatizado para alumnos con entorno roto.
+// ----------------------------------------------------------------------------
+
+// DetectProviderConfig devuelve el provider actualmente configurado en
+// containers.conf. La pestaña Revivir lo muestra antes y después de aplicar
+// el fix.
+func (a *App) DetectProviderConfig() podman.ProviderConfig {
+	cfg, _ := podman.DetectProvider()
+	return cfg
+}
+
+// PickFile abre el diálogo nativo de selección de archivo. Si `patterns` viene
+// con extensiones (e.g. `[]string{"*.tar"}`), el dialog las usa como filtro.
+func (a *App) PickFile(title string, patterns []string) (string, error) {
+	if title == "" {
+		title = "Selecciona un archivo"
+	}
+	var filters []wailsruntime.FileFilter
+	if len(patterns) > 0 {
+		filters = []wailsruntime.FileFilter{{
+			DisplayName: "Archivos seleccionables",
+			Pattern:     strings.Join(patterns, ";"),
+		}}
+	}
+	return wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
+		Title:   title,
+		Filters: filters,
+	})
+}
+
+// Revive ejecuta la secuencia de recuperación con eventos en streaming.
+// El streamID lo elige el frontend para distinguir paneles. Cada paso se
+// emite en el evento "revive:<streamID>" y al final se emite
+// "revive:<streamID>:done" con el Result completo.
+func (a *App) Revive(opts revive.Options, streamID string) revive.Result {
+	emit := func(s revive.Step) {
+		wailsruntime.EventsEmit(a.ctx, "revive:"+streamID, s)
+	}
+	res := revive.Run(opts, emit)
+	wailsruntime.EventsEmit(a.ctx, "revive:"+streamID+":done", res)
+	return res
 }

@@ -661,6 +661,155 @@ button { font: inherit; }
   color: var(--text-muted);
 }
 
+/* ---------- 19. Pestaña Revivir ----------
+ * TODO design: components.md no define este tipo de "step report" (cada paso
+ * con icono + título + duración + mensaje + bloque de detalle multilínea).
+ * Reusamos tokens existentes; promover al catálogo si se confirma convención.
+ */
+.c-revive__heading {
+  font: 600 var(--text-base)/1.3 var(--font-sans);
+  color: var(--text-primary);
+  margin: 0 0 var(--space-2);
+}
+.c-revive__plan {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font: 400 var(--text-sm)/1.6 var(--font-sans);
+  color: var(--text-secondary);
+}
+.c-revive__plan li { padding: 2px 0; }
+.c-revive__plan li code,
+.c-revive__plan li strong { color: var(--text-primary); }
+
+.c-revive__cta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+  flex-wrap: wrap;
+}
+.c-btn--lg {
+  height: 44px;
+  padding: 0 var(--space-5);
+  font-size: var(--text-md);
+}
+.c-revive__provider-now {
+  font: 500 var(--text-xs)/1.4 var(--font-sans);
+  color: var(--text-muted);
+}
+
+.c-revive__results {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+.c-revive__results h3 {
+  font: 600 var(--text-base)/1.3 var(--font-sans);
+  color: var(--text-primary);
+  margin: 0 0 var(--space-3);
+}
+
+.c-revive__steps {
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.c-revive__step {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+.c-revive__step--pending  { opacity: 0.55; }
+.c-revive__step--running  { border-color: var(--primary-border); background: var(--primary-bg); }
+.c-revive__step--ok       { border-left: 3px solid var(--success); }
+.c-revive__step--failed   { border-left: 3px solid var(--danger); background: var(--danger-bg); }
+.c-revive__step--skipped  { border-left: 3px solid var(--text-muted); opacity: 0.85; }
+
+.c-revive__step-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid transparent;
+}
+.c-revive__step:has(.c-revive__step-detail) .c-revive__step-head {
+  border-bottom-color: var(--border);
+}
+
+.c-revive__step-icon {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.c-revive__step--pending .c-revive__step-icon { background: var(--surface-2); color: var(--text-muted); }
+.c-revive__step--running .c-revive__step-icon { background: var(--primary-bg); color: var(--primary); }
+.c-revive__step--running .c-revive__step-icon svg { animation: spin 0.9s linear infinite; }
+.c-revive__step--ok      .c-revive__step-icon { background: var(--success-bg); color: var(--success); }
+.c-revive__step--failed  .c-revive__step-icon { background: var(--danger-bg);  color: var(--danger); }
+.c-revive__step--skipped .c-revive__step-icon { background: var(--surface-2);  color: var(--text-muted); }
+
+.c-revive__step-title {
+  flex: 1;
+  font: 600 var(--text-base)/1.3 var(--font-sans);
+  color: var(--text-primary);
+}
+.c-revive__step-duration {
+  font: 500 var(--text-xs)/1 var(--font-sans);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.c-revive__step-message {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  font: 400 var(--text-sm)/1.5 var(--font-sans);
+  color: var(--text-secondary);
+}
+.c-revive__step--running .c-revive__step-message,
+.c-revive__step--failed  .c-revive__step-message { color: var(--text-primary); }
+
+.c-revive__step-detail {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: #0F1410;
+  color: #D5DCC8;
+  font: 400 var(--text-xs)/1.6 var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+@media (prefers-color-scheme: dark) {
+  .c-revive__step-detail { background: #0A0D08; }
+}
+
+.c-revive__summary {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font: 500 var(--text-base)/1.4 var(--font-sans);
+}
+.c-revive__summary--ok    { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
+.c-revive__summary--fail  { background: var(--danger-bg);  color: var(--danger);  border: 1px solid var(--danger-border); }
+
+.c-revive__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  flex-wrap: wrap;
+}
+
 .c-modal__header {
   display: flex;
   align-items: center;
