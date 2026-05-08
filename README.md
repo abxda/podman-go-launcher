@@ -87,6 +87,130 @@ Ningún comando se invoca a través de `cmd.exe /c` ni de un shell intermedio:
 todos pasan por `exec.Command` directamente, así que no hay cadena de
 intérpretes que pudiera mutar argumentos.
 
+## Pestaña Revivir — recovery automatizado
+
+Cuando un alumno encuentra cualquiera de estos errores el día del taller:
+
+```
+Cannot connect to Podman socket: ... dial tcp 127.0.0.1:50773: connectex: ...
+podman machine list --format=json: Error: hyperv machines require admin authority
+[ERROR] Falla la carga. Revisa espacio en disco y que la maquina Podman este iniciada.
+```
+
+…la causa-raíz típica es que Podman se quedó atorado usando el provider
+**Hyper-V** (que requiere admin) o que la máquina simplemente no existe /
+está parada después de una actualización del sistema.
+
+La pestaña **Revivir** automatiza la recuperación con un solo botón:
+
+| Paso | Qué hace                                                                                 |
+|------|------------------------------------------------------------------------------------------|
+| 1    | Escribe `provider = "wsl"` en `%APPDATA%\containers\containers.conf` (preserva otras settings). |
+| 2    | Si no hay máquina, la crea con 4 GB y 4 CPUs.                                             |
+| 3    | Si la máquina está parada, la arranca.                                                    |
+| 4    | Si el alumno provee la ruta a un `.tar` (típicamente la imagen del taller), la carga con `podman load`. |
+
+El log que se muestra en pantalla es **informativo por diseño**: cada paso
+expone el comando exacto que se ejecutó, su exit code, stdout y stderr,
+duración. Hay un botón "Copiar log completo" que mete todo en formato
+plano al portapapeles para que el alumno lo pegue en Teams/WhatsApp con su
+instructor.
+
+### Cuándo usar Revivir vs. Recrear
+
+| Síntoma                                                       | Pestaña a usar       |
+|---------------------------------------------------------------|----------------------|
+| "La máquina tiene poca memoria"                               | Estado → **Recrear** |
+| "VS Code dice image not known" pero Podman responde           | Estado → recargar `paso3.bat` |
+| "podman machine list" requiere admin / tiene Hyper-V          | **Revivir**          |
+| "Cannot connect to Podman socket"                             | **Revivir**          |
+| Cualquier estado raro post-actualización de Windows           | **Revivir**          |
+
+Si no estás seguro: prueba **Revivir** primero, no es destructivo (no borra
+imágenes, no borra máquinas existentes — solo crea / arranca lo que falta).
+
+### Probarlo desde CLI sin GUI
+
+Un agente headless o el instructor puede usar el probe equivalente:
+
+```bash
+go run ./cmd/probe-revive -tar=C:\Taller\imagenes\taller-vibe-coding.tar
+```
+
+Imprime los 4 pasos por stdout con su detalle. Útil para CI / validación
+en Linux desde una tubería.
+
+## Recrear máquina sin perder imágenes
+
+### Conceptos básicos antes de empezar
+
+Antes de "recrear" tu máquina Podman, conviene saber qué es cada cosa.
+Mucha gente confunde **máquina**, **imagen** y **container** — son cosas
+distintas y entender la diferencia evita perder trabajo.
+
+| Concepto              | Qué es                                                                          | Quién lo crea                                       | Dónde vive                                               |
+|-----------------------|---------------------------------------------------------------------------------|-----------------------------------------------------|----------------------------------------------------------|
+| **Máquina Podman**    | Una mini-Linux dentro de WSL2. Es donde Podman vive. Sin ella nada funciona.    | Podman, al hacer `podman machine init`              | Una sola por equipo (`podman-machine-default`). Adentro tiene CPU y RAM asignadas. |
+| **Imagen del taller** | Debian Bookworm con Python, R, fastembed, etc. preconfigurado. La "receta".     | El instructor (con `podman build`), distribuida `.tar` | **Dentro** de la máquina Podman, después de `podman load`. |
+| **Container**         | Un proceso vivo de la imagen. El "horneado". VS Code lo crea.                   | VS Code al hacer "Reopen in Container"              | Dentro de la máquina Podman, mientras corre.              |
+
+#### Analogía corta
+
+> La **máquina Podman** es la **cocina**. La **imagen del taller** es la
+> **receta + los ingredientes ya medidos**. El **container** es el **platillo
+> cocinado**. Si recreas la cocina (cambias el horno por uno más grande), te
+> quedas sin la receta y sin los ingredientes — se fueron con la cocina vieja.
+
+### El problema y cómo lo evitamos
+
+Cuando subes la memoria de la máquina con el botón **Recrear**, por debajo
+ocurre `stop → rm -f → init → start`. Eso destruye la VM entera, así que
+las imágenes que vivían dentro (incluida la del taller, ~1.8 GB) se pierden
+y VS Code falla con `image not known` cuando intentes "Reopen in Container".
+
+Para evitarlo, el modal de **Recrear** trae un toggle:
+
+> ☑ **Preservar imágenes locales antes de recrear** (~1 min por GB extra)
+
+Cuando está activado:
+
+1. **Pre-flight de disco**: verifica que tu unidad temporal tenga `2 ×` el
+   tamaño estimado libre. Si no, aborta antes de tocar la máquina.
+2. **`backup_images`**: ejecuta `podman save -o <tmp>.tar <imagenes...>`
+   contra la VM antigua, escribiendo el tar al filesystem **del host** (no
+   adentro de la VM, que es lo que se va a borrar).
+3. La secuencia normal `stop → rm → init → start` corre como siempre.
+4. **`restore_images`**: ejecuta `podman load -i <tmp>.tar` contra la VM
+   nueva, repoblando el image store. El tar se borra al terminar.
+
+Heurística de qué se preserva por default: cualquier imagen cuyo nombre
+**no** empiece por un registry público canónico (`docker.io/`, `quay.io/`,
+`gcr.io/`, `mcr.microsoft.com/`, `ghcr.io/`, `registry.k8s.io/`). Esto cubre
+imágenes locales (`localhost/...`), construidas por el alumno, y de
+registries privados — que son las caras de re-obtener.
+
+Debajo del toggle ves la lista exacta de imágenes que se van a preservar
+con su tamaño individual y total estimado. Es transparencia, no decisión:
+no hay checkbox por imagen.
+
+### Si algo sale mal
+
+Si `init` o `start` fallan después del backup, el tar **se queda en disco**
+y el mensaje de error te dice exactamente cómo recuperar tus imágenes:
+
+```
+La nueva máquina no pudo arrancar. Tus imágenes están respaldadas en:
+
+  C:\Users\<tu-usuario>\AppData\Local\Temp\podman-launcher-backup-1709234567.tar
+
+Para restaurarlas a una máquina funcional:
+
+  podman load -i "C:\Users\<tu-usuario>\AppData\Local\Temp\podman-launcher-backup-1709234567.tar"
+```
+
+Copia ese comando, abre PowerShell, pégalo cuando tengas una VM Podman
+funcionando. Tus imágenes vuelven.
+
 ## Compilar desde cero
 
 Esta sección detalla todo lo necesario para reproducir el `.exe` en una máquina

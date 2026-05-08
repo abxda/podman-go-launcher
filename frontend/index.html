@@ -32,6 +32,9 @@
       <button class="c-tabs__tab"
               role="tab" aria-selected="false" aria-controls="panel-diagnostico"
               id="tab-diagnostico" data-tab="diagnostico" tabindex="-1"></button>
+      <button class="c-tabs__tab"
+              role="tab" aria-selected="false" aria-controls="panel-revivir"
+              id="tab-revivir" data-tab="revivir" tabindex="-1"></button>
     </div>
 
     <main class="app-main">
@@ -216,6 +219,78 @@
         </article>
       </section>
 
+      <!-- ============================ TAB: Revivir ============================ -->
+      <section role="tabpanel"
+               id="panel-revivir" aria-labelledby="tab-revivir"
+               class="c-tab-panel" data-panel="revivir" tabindex="0" hidden>
+
+        <header class="c-section-header">
+          <h1>Revivir entorno</h1>
+          <p>
+            Repara los problemas más comunes después de un cambio de Podman, una
+            actualización de Windows o un recreate fallido. Útil cuando ves
+            "<code>cannot connect to Podman</code>" o
+            "<code>hyperv machines require admin authority</code>".
+          </p>
+        </header>
+
+        <article class="c-card c-card--full">
+          <div class="c-card__body">
+            <h3 class="c-revive__heading">Esto va a ejecutar (en orden):</h3>
+            <ol class="c-revive__plan">
+              <li><strong>1.</strong> Forzar Podman a usar <strong>WSL</strong> en
+                  <code id="revive-config-path">%APPDATA%\containers\containers.conf</code>.</li>
+              <li><strong>2.</strong> Crear máquina (4 GB · 4 CPUs) si no existe.</li>
+              <li><strong>3.</strong> Arrancar la máquina si está parada.</li>
+              <li><strong>4.</strong> Cargar la imagen del taller desde un <code>.tar</code> local
+                  (opcional).</li>
+            </ol>
+
+            <div class="c-field">
+              <label class="c-field__label" for="revive-tar">Imagen del taller (.tar) — opcional</label>
+              <div class="c-input-group">
+                <input id="revive-tar" class="c-input" type="text"
+                       placeholder="C:\Taller\imagenes\taller-vibe-coding.tar" />
+                <button type="button" class="c-btn c-btn--secondary" id="revive-tar-pick">
+                  <span class="c-btn__icon" data-icon="folder-open"></span>
+                  <span>Examinar…</span>
+                </button>
+              </div>
+              <p class="c-field__hint">
+                Si lo dejas vacío, los pasos 1-3 corren igual y se salta el load.
+                Cárgala manualmente con <code>podman load -i ...</code> después si quieres.
+              </p>
+            </div>
+
+            <div class="c-revive__cta">
+              <button class="c-btn c-btn--primary c-btn--lg" id="revive-go">
+                <span class="c-btn__icon" data-icon="heart-pulse"></span>
+                <span>Revivir entorno completo</span>
+              </button>
+              <span class="c-revive__provider-now" id="revive-provider-now"></span>
+            </div>
+
+            <div class="c-revive__results hidden" id="revive-results">
+              <h3>Pasos ejecutados</h3>
+              <ol class="c-revive__steps" id="revive-steps"></ol>
+
+              <div class="c-revive__summary hidden" id="revive-summary"></div>
+
+              <div class="c-revive__actions">
+                <button class="c-btn c-btn--secondary" id="revive-copy-log">
+                  <span class="c-btn__icon" data-icon="copy"></span>
+                  <span data-str="revive.copy.log">Copiar log completo</span>
+                </button>
+                <button class="c-btn c-btn--tertiary" id="revive-rerun">
+                  <span class="c-btn__icon" data-icon="refresh-cw"></span>
+                  <span>Volver a ejecutar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
       <!-- ============================ TAB: Diagnóstico ============================ -->
       <section role="tabpanel"
                id="panel-diagnostico" aria-labelledby="tab-diagnostico"
@@ -274,6 +349,10 @@
       </header>
       <div class="c-modal__body">
         <p id="m-recreate-target" class="c-field__hint">Máquina: —</p>
+        <p class="c-modal__lede">
+          Recrear borra y crea una nueva máquina. Las imágenes locales se pierden a
+          menos que las preserves.
+        </p>
         <div class="c-field">
           <label class="c-field__label" for="recreate-memory">Memoria</label>
           <div class="c-input-group">
@@ -290,13 +369,19 @@
             </select>
           </div>
         </div>
-        <div class="c-modal__alert c-modal__alert--warning">
-          <span data-icon="alert-triangle"></span>
-          <span>
-            <strong>Esto borrará los containers e imágenes existentes</strong> en esta máquina.
-            Las máquinas Podman son aisladas: lo que vive aquí se pierde y se descarga o
-            reconstruye al volver a usar el devcontainer.
-          </span>
+
+        <div class="c-toggle-row" id="m-recreate-preserve-row">
+          <label class="c-toggle">
+            <input type="checkbox" id="m-recreate-preserve" checked />
+            <span class="c-toggle__label">
+              <span id="m-recreate-preserve-label">Preservar imágenes locales antes de recrear</span>
+              <span class="c-toggle__hint" id="m-recreate-preserve-est">Calculando…</span>
+            </span>
+          </label>
+          <ul class="c-modal__list c-modal__list--info hidden" id="m-recreate-preserve-list"></ul>
+          <p class="c-field__hint hidden" id="m-recreate-preserve-empty">
+            No se detectaron imágenes locales para preservar.
+          </p>
         </div>
 
         <ol class="c-steps-live hidden" id="m-recreate-steps"></ol>
